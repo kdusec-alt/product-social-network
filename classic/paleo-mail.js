@@ -21,13 +21,13 @@ function mailIssueSummary(body) {
 (() => {
 const mailLabel = (zh, en, vi) => typeof uiLang === 'undefined' || uiLang === 'zh' ? zh : uiLang === 'en' ? en : uiLang === 'vi' ? vi : zh;
 function paleoClassify(mail) {
-  const text = latestMailReply(mail.body) || mail.subject;
+  const text = String(mail.subject || '') + '\n' + latestMailReply(mail.body);
   const normalized = text.toUpperCase();
   const available = [...entities, ...posts];
   const hasCode = code => code && normalized.split(/[^A-Z0-9-]+/).includes(code.toUpperCase());
   const detectedColors = text.match(/\b[A-Z]{1,3}\d{4}-\d{3}\b/gi) || [];
   const colors = [...new Set([...available.map(x => x.color).filter(hasCode), ...detectedColors.map(x => x.toUpperCase())])];
-  const detectedModels = text.match(/\b(?:SOB|SWB|JDB|BBB|KDB|PN)[-–]?\d{3,4}(?:[-–]\d|MS|GS)?\b/gi) || [];
+  const detectedModels = text.match(/\b(?:SWBT|SOB|SWB|JDB|BBB|KDB|PN)[-–]?\d{3,4}(?:[-–]\d|MS|GS)?\b/gi) || [];
   const models = [...new Set([...available.filter(x => hasCode(x.model) || colors.length === 1 && x.color === colors[0]).map(x => x.model).filter(Boolean), ...detectedModels.map(x => x.toUpperCase().replace('–','-'))])];
   const owners = [...new Set(entities.filter(x => x.kind === '單位' && (hasCode(x.name) || text.includes('@' + x.name))).map(x => x.name))];
   return { model: models.length === 1 ? models[0] : '', color: colors.length === 1 ? colors[0] : '',
@@ -90,9 +90,11 @@ function openMailImport() {
         const mail = readPaleoMsg(buffer);
         if (!mail.subject && !mail.body) throw new Error('郵件沒有可讀取的主旨或純文字內文');
         const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buffer))].map(x => x.toString(16).padStart(2,'0')).join('');
-        const matchedPost = posts.find(p => p.mailHash === hash || mail.messageId && p.mailMessageId === mail.messageId);
+        let matchedPost = posts.find(p => p.mailHash === hash || mail.messageId && p.mailMessageId === mail.messageId);
         const exists = () => !!matchedPost;
         const values = paleoClassify(mail);
+        const trialInfo = window.trialMailInfo?.(mail);
+        if(trialInfo){values.model=trialInfo.model||values.model;values.color=trialInfo.color||values.color;values.owner=values.owner||'CM';}
         row.innerHTML = '<strong>' + esc(file.name) + '</strong>' +
           [['subject','主旨',mail.subject],['model','型體',values.model],['color','配色',values.color],['owner','責任單位',values.owner]].map(([key,label,value]) =>
             '<label>' + label + ' <input data-field="' + key + '" value="' + esc(value) + '"></label>').join('') +
@@ -100,6 +102,7 @@ function openMailImport() {
           paleoAttachmentList(mail.attachments) +
           '<details class="mailCardDetails"><summary>' + mailLabel('查看原始郵件','View source email','Xem thư gốc') + '</summary><div>' + esc(mail.body) + '</div></details>' +
           '<button type="button" data-confirm-mail>' + (exists() ? '補入圖片至既有貼文' : mailLabel('確認並建立貼文', 'Confirm and create post', 'Xác nhận và đăng bài')) + '</button><output></output>';
+        if(trialInfo){const matches=trialMatches(values.model,values.color);const notice=document.createElement('p');notice.className='trialAlert';notice.textContent=matches.length===1?'已辨識試做通知：確認匯入後自動關聯 MRC，啟動六項準備查核。':'已辨識試做通知：目前無唯一相符 MRC，匯入後保留待關聯警訊及六項查核。';row.querySelector('[data-confirm-mail]').before(notice);}
         row.querySelectorAll('[data-mail-thumb]').forEach(image => { const item = mail.attachments[Number(image.dataset.mailThumb)], url=URL.createObjectURL(paleoImageBlob(item)); image.onload=()=>URL.revokeObjectURL(url); image.src=url; });
         row.querySelectorAll('[data-mail-image]').forEach(button => button.onclick = () => paleoOpenImage(mail.attachments[Number(button.dataset.mailImage)]));
         row.querySelector('[data-confirm-mail]').onclick = async () => {
@@ -115,6 +118,7 @@ function openMailImport() {
             launch:'待維護', due:'待確認', author:activeUser.name, time:new Date().toLocaleString(),
             photo:'尚未附照片', source:'Outlook MSG', comments:[], mailHash:hash, mailMessageId:mail.messageId,
             mailAttachments:mail.attachments.map(({name,size,mime}) => ({name,size,mime}))};
+          window.prepareTrialPost?.(post,mail);
           if (!exists()) {
             posts.unshift(post);
             try { save(); } catch {
@@ -123,6 +127,7 @@ function openMailImport() {
               return;
             }
           }
+          matchedPost = post;
           const confirmButton = row.querySelector('[data-confirm-mail]'); confirmButton.disabled = true;
           const output = row.querySelector('output');
           confirmButton.textContent='正在補入圖片…';
@@ -189,3 +194,4 @@ if (sideHelp[0]) sideHelp[0].textContent = '選取電腦中的 Outlook .msg 檔�
 if (sideHelp[1]) sideHelp[1].textContent = '每封上限 25 MB，可一次選取多封。';
 
 })();
+

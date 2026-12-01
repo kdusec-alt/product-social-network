@@ -38,3 +38,24 @@ const login=await app.fetch(new Request('https://test.example/api/login',{method
 const migrated=await app.fetch(new Request('https://test.example/api/legacy-import',{method:'POST',headers:{cookie,origin:'https://test.example','content-type':'application/json'},body:JSON.stringify({posts:[{id:'OLD-1',model:'JDB-1666',color:'HV6474-400',title:'舊 MRC 問題',author:'Example User · PED',body:'原始紀錄',comments:[{name:'Demo User',text:'已確認'}]}],projects:[]})}),env);assert.equal(migrated.status,200,await migrated.clone().text());assert.equal((await migrated.json()).posts,1);assert.ok(db.prepare("SELECT count(*) n FROM posts WHERE title='舊 MRC 問題'").get().n===1);console.log('Demo sign-in and legacy migration OK');
 const logout=await app.fetch(new Request('https://test.example/api/logout',{method:'POST',headers:{cookie,origin:'https://test.example'}}),env);assert.equal(logout.status,200);assert.ok(logout.headers.get('set-cookie').includes('paleo_signed_out=1'));
 const signedOut=await app.fetch(new Request('https://test.example/api/me',{headers:{cookie:'paleo_signed_out=1','oai-authenticated-user-id':'owner-id','oai-authenticated-user-email':'owner@example.invalid'}}),env);assert.equal(signedOut.status,401);
+
+
+// Trial prerequisites: exact matching, six mandatory pending checks, permissions and stale saves.
+const project={id:'READY-TRIAL',model:'SWBT-1790',color:'IW3943-700',items:[]};
+assert.equal((await req('/api/classic-state/projects/READY-TRIAL','owner-id','owner@example.invalid','PUT',project)).status,200);
+const trialPost={id:'MAIL-TRIAL',author:'Demo User',model:project.model,color:project.color,comments:[],trialReadiness:{stage:'內部全套試做',time:'12/1 13:30',items:[{id:'sample',status:'done'}]}};
+r=await req('/api/classic-state/posts/MAIL-TRIAL','owner-id','owner@example.invalid','PUT',trialPost);
+assert.equal(r.status,200);assert.equal(r.data.data.readinessId,project.id);assert.equal(r.data.data.trialReadiness.items.length,6);assert.ok(r.data.data.trialReadiness.items.every(i=>i.status==='pending'));
+const trialUpdate={itemId:'sample',status:'done',note:'Physical sample checked; signed receipt ref TEST-01',revision:0};
+assert.equal((await req('/api/classic-trial/MAIL-TRIAL','demo1-id','demo1@example.com','PATCH',trialUpdate)).status,403);
+assert.equal((await req('/api/classic-trial/MAIL-TRIAL','owner-id','owner@example.invalid','PATCH',{...trialUpdate,note:''})).status,400);
+r=await req('/api/classic-trial/MAIL-TRIAL','owner-id','owner@example.invalid','PATCH',trialUpdate);assert.equal(r.status,200);assert.equal(r.data.data.trialReadiness.revision,1);
+assert.equal((await req('/api/classic-trial/MAIL-TRIAL','owner-id','owner@example.invalid','PATCH',trialUpdate)).status,409);
+r=await req('/api/classic-state/posts/MAIL-TRIAL','owner-id','owner@example.invalid','PUT',trialPost);assert.equal(r.data.data.trialReadiness.items[0].status,'done');assert.equal(r.data.data.trialReadiness.revision,1);
+const mismatch={...trialPost,id:'MAIL-NOMATCH',color:'IW3943-701'};
+r=await req('/api/classic-state/posts/MAIL-NOMATCH','owner-id','owner@example.invalid','PUT',mismatch);assert.equal(r.data.data.readinessId,null);
+assert.equal((await req('/api/classic-trial/MAIL-NOMATCH','owner-id','owner@example.invalid','PATCH',{readinessId:project.id,revision:0})).status,400);
+assert.equal((await req('/api/classic-state/projects/READY-TRIAL-2','owner-id','owner@example.invalid','PUT',{...project,id:'READY-TRIAL-2'})).status,200);
+r=await req('/api/classic-state/posts/MAIL-AMBIG','owner-id','owner@example.invalid','PUT',{...trialPost,id:'MAIL-AMBIG'});assert.equal(r.data.data.readinessId,null);
+assert.equal((await req('/api/classic-trial/MAIL-AMBIG','owner-id','owner@example.invalid','PATCH',{readinessId:project.id,revision:0})).status,200);
+console.log('Trial readiness passed: exact/ambiguous matching, mandatory evidence, ACL, stale revision and whole-post preservation');

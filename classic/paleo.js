@@ -107,13 +107,15 @@ render = () => {
   const options = [
     ['all', paleoLabel('全部動態', 'All activity', 'Tất cả hoạt động')],
     ['related', paleoLabel('與我相關', 'Relevant to me', 'Liên quan đến tôi')],
-    ['personal', paleoLabel('為你推薦', 'For you', 'Dành cho bạn')]
+    ['mrc', 'MRC']
   ];
   bar.innerHTML = options.map(([key, label]) =>
     '<button type="button" data-feed-mode="' + key + '" aria-pressed="' + (mode === key) + '">' + label + '</button>'
   ).join('');
   const original = posts;
-  if (!bar.hidden && mode !== 'all' && !query.trim()) {
+  if (!bar.hidden && mode === 'mrc') {
+    posts = posts.filter(isMrcPost);
+  } else if (!bar.hidden && mode !== 'all' && !query.trim()) {
     const tagged = new Set(notifications.filter(n => isMine(n.recipient)).map(n => n.postId));
     const ranked = posts.map(post => ({post, score:feedRelevance(post, tagged)}));
     posts = ranked.filter(item => mode !== 'related' || item.score > 0)
@@ -149,3 +151,4 @@ window.addEventListener('click', e => {
 }, {capture:true});
 
 render();
+

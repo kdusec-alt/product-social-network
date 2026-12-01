@@ -157,6 +157,34 @@ async function handleApi(request,env,url) {
     const image=await env.BUCKET.get(metadata.objectKey);if(!image)return err('圖片檔案不存在',404);
     const response=new Response(image.body,{headers:{'content-type':metadata.mime,'content-length':String(metadata.size),'content-disposition':`inline; filename*=UTF-8''${encodeURIComponent(metadata.name)}`,'cache-control':'private, max-age=300','x-content-type-options':'nosniff'}});return response;
   }
+  const trialPath=path.match(/^\/api\/classic-trial\/([a-zA-Z0-9_-]+)$/);
+  if(trialPath && method==='PATCH') {
+    const key='classic/posts/'+trialPath[1]+'.json',stored=await env.BUCKET.get(key);
+    if(!stored)return err('找不到試做通知',404);
+    const record=JSON.parse(await stored.text());
+    if(record.deleted||!record.data.trialReadiness)return err('找不到試做通知',404);
+    const d=await body(request),trial=record.data.trialReadiness;
+    if(d.revision!==trial.revision)return err('查核已有其他人更新，請更新動態後重試。',409);
+    if(d.readinessId!==undefined){
+      if(record.actorId!==user.id&&user.role!=='admin'&&user.unit!=='PM')return err('請由匯入者或 PM 關聯 MRC',403);
+      const projectObject=await env.BUCKET.get('classic/projects/'+s(d.readinessId,100)+'.json');
+      if(!projectObject)return err('找不到 MRC 型體',404);
+      const project=JSON.parse(await projectObject.text());
+      const norm=v=>s(v).toUpperCase();
+      if(project.deleted||!norm(record.data.model)||!norm(record.data.color)||norm(project.data.model)!==norm(record.data.model)||norm(project.data.color)!==norm(record.data.color))return err('MRC 型體與配色必須完全相符');
+      record.data.readinessId=project.id;
+    }else{
+      const item=trial.items.find(i=>i.id===d.itemId);if(!item)return err('查核項目不正確');
+      if(user.role!=='admin'&&user.unit!=='PM'&&user.unit!==item.unit)return err('僅負責單位或 PM 可回報此查核',403);
+      if(!['pending','issue','done'].includes(d.status))return err('查核狀態不正確');
+      const note=s(d.note,3000);if(d.status==='done'&&!note)return err('完成查核必須提供證據、簽核或點收紀錄');
+      Object.assign(item,{status:d.status,note,updatedAt:now(),updatedBy:user.display_name,updatedById:user.id});
+    }
+    trial.revision++;record.updatedAt=now();
+    await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});
+    await audit(env,user,'trial_readiness','classic_post',record.id,{itemId:d.itemId,readinessId:d.readinessId,status:d.status,revision:trial.revision});
+    return json(record);
+  }
   const classicPath=path.match(/^\/api\/classic-state\/(posts|projects)\/([a-zA-Z0-9_-]+)$/);
   if(classicPath && ['PUT','DELETE'].includes(method)) {
     const [,kind,entityId]=classicPath,key=`classic/${kind}/${entityId}.json`,stored=await env.BUCKET.get(key);
@@ -182,6 +210,20 @@ async function handleApi(request,env,url) {
       const existing=previous.data,oldComments=existing.comments||[],incoming=entry.comments||[];
       const added=incoming.filter(comment=>!oldComments.some(row=>row.name===comment.name&&row.time===comment.time&&row.text===comment.text));
       data={...existing,comments:[...oldComments,...added]};
+    }
+    // Whole-post saves must never overwrite checklist updates from another department.
+    if(kind==='posts'&&previous?.data?.trialReadiness){
+      data.trialReadiness=previous.data.trialReadiness;
+      data.readinessId=previous.data.readinessId;
+    }else if(kind==='posts'&&data.trialReadiness){
+      const definitions=[['sample','CM'],['flow','PED'],['mold','ME'],['material','資材'],['chemical','CE'],['machine','IKT']];
+      data.trialReadiness={stage:s(data.trialReadiness.stage,100),time:s(data.trialReadiness.time,100),venue:s(data.trialReadiness.venue,100),revision:0,items:definitions.map(([id,unit])=>({id,unit,status:'pending',note:''}))};
+      // Exact model + color match only; multiple projects require an explicit choice.
+      const projectList=await env.BUCKET.list({prefix:'classic/projects/'}),matches=[];
+      for(const object of projectList.objects){const value=await env.BUCKET.get(object.key);if(!value)continue;let row;try{row=JSON.parse(await value.text())}catch{continue}
+        if(!row.deleted&&s(data.model)&&s(data.color)&&s(row.data?.model).toUpperCase()===s(data.model).toUpperCase()&&s(row.data?.color).toUpperCase()===s(data.color).toUpperCase())matches.push(row.id);
+      }
+      data.readinessId=matches.length===1?matches[0]:null;
     }
     const record={id:entityId,data,actorId:previous?.actorId||user.id,updatedAt:now()};
     await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});
@@ -446,3 +488,4 @@ export default {async fetch(request,env) {
     return new Response(bytes,{headers:{'content-type':asset.type,'cache-control':'no-cache','x-content-type-options':'nosniff'}});
   } catch(e) {if(e instanceof StorageError)return err(e.message,e.status);return err('系統暫時無法處理，請稍後重試',500);}
 }};
+
