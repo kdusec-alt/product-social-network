@@ -38,4 +38,21 @@ assert.equal((await req('/api/classic-attachments/'+attachment.id,'anonymous')).
 assert.equal((await req('/api/classic-attachments?post=SHARE&name=big.png&mime=image/png','tino','POST',new Uint8Array(FILE_LIMIT+1),true)).status,413);
 const trial={id:'TRIAL-UPLOAD',author:'Tino',model:'SWBT-1790',color:'IW3943-700',title:'Trial readiness',comments:[],trialReadiness:{stage:'MST',time:'2026-12-10'}};
 assert.equal((await req('/api/classic-state/posts/TRIAL-UPLOAD','tino','PUT',trial)).status,200);
-assert.equal((await req('/api/classic-attachments?post=TRIAL-UPLOAD&trialItem=sample&name=sample.png&mime=
+assert.equal((await req('/api/classic-attachments?post=TRIAL-UPLOAD&trialItem=sample&name=sample.png&mime=image/png','tino1','POST',original,true)).status,403);
+const trialUpload=await req('/api/classic-attachments?post=TRIAL-UPLOAD&trialItem=sample&name=sample.png&mime=image/png','tino','POST',original,true);assert.equal(trialUpload.status,201,await trialUpload.clone().text());const trialEvidence=await trialUpload.json();assert.equal(trialEvidence.revision,1);assert.equal(trialEvidence.uploadedBy,'Tino');
+const trialState=await (await req('/api/classic-state?kind=posts','tino2')).json(),savedTrial=trialState.find(row=>row.id==='TRIAL-UPLOAD').data;assert.equal(savedTrial.trialReadiness.items[0].evidence[0].attachmentId,trialEvidence.id);
+const trialConfirmResponse=await req('/api/classic-trial/TRIAL-UPLOAD','tino','PATCH',{itemId:'sample',status:'done',note:'',revision:1});assert.equal(trialConfirmResponse.status,200,await trialConfirmResponse.clone().text());const trialConfirm=await trialConfirmResponse.json();assert.equal(trialConfirm.data.trialReadiness.items[0].status,'done');assert.equal(trialConfirm.data.trialReadiness.items[0].updatedBy,'Tino');
+const savedConfirm=(await (await req('/api/classic-state?kind=posts','tino2')).json()).find(row=>row.id==='TRIAL-UPLOAD').data;assert.equal(savedConfirm.trialReadiness.items[0].evidence[0].name,'sample.png');assert.equal(savedConfirm.trialReadiness.items[0].status,'done');
+assert.equal((await req('/api/storage','tino1')).status,403);assert.equal((await req('/api/storage','tino')).status,200);
+assert.equal((await req('/api/messages','tino','POST',{to:'demo:tino1',body:'Hello'})).status,201);
+const dm=await (await req('/api/messages?with=demo:tino','tino1')).json();assert.equal(dm[0].body,'Hello');
+assert.equal((await req('/api/messages','tino3','POST',{to:'demo:tino2',body:'Message for tino2'})).status,201);
+const recipientInbox=await (await req('/api/messages','tino2')).json();
+assert.equal(recipientInbox[0].sender_id,'demo:tino3');
+assert.equal(recipientInbox[0].body,'Message for tino2');
+assert.equal((await (await req('/api/messages?with=demo:tino3','tino2')).json())[0].body,'Message for tino2');
+assert.equal((await (await req('/api/messages','tino1')).json()).some(message=>message.body==='Message for tino2'),false);
+console.log('D1 storage passed: binary/text roundtrip, overwrite/delete quota accounting, pagination, size/quota rejection, four logins/members, shared post/attachment ACLs, audited trial evidence/checks and direct messages');
+
+const spoof=await app.fetch(new Request('https://test.example/api/me',{headers:{'oai-authenticated-user-id':'demo:tino','oai-authenticated-user-email':'tino@paleonet.demo'}}),env);assert.equal(spoof.status,401);
+
