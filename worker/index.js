@@ -188,7 +188,7 @@ async function handleApi(request,env,url) {
     if(postRecord.deleted)return err('貼文已刪除',404);
     const trialItem=trialItemId?postRecord.data?.trialReadiness?.items?.find(item=>item.id===trialItemId):null;
     if(trialItemId&&!trialItem)return err('找不到對應的試做查核項目',404);
-    if(trialItemId&&user.role!=='admin'&&user.unit!=='PM'&&user.unit!==trialItem.unit)return err('僅負責單位或 PM 可附加查核照片',403);
+    if(trialItemId&&user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==trialItem.unit)return err('僅 CM、負責單位或 PM 可附加查核照片',403);
     if(!trialItemId&&postRecord.actorId!==user.id&&user.role!=='admin')return err('只有發文者或管理者可新增郵件圖片',403);
     const length=Number(request.headers.get('content-length')||0);if(length>8*1024*1024)return err('單張圖片上限 8 MB',413);
     const data=await request.arrayBuffer();if(!data.byteLength||data.byteLength>8*1024*1024)return err('圖片大小需大於 0 且不超過 8 MB',413);
@@ -233,7 +233,7 @@ async function handleApi(request,env,url) {
       record.data.readinessId=project.id;
     }else{
       const item=trial.items.find(i=>i.id===d.itemId);if(!item)return err('查核項目不正確');
-      if(user.role!=='admin'&&user.unit!=='PM'&&user.unit!==item.unit)return err('僅負責單位或 PM 可回報此查核',403);
+      if(user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==item.unit)return err('僅 CM、負責單位或 PM 可回報此查核',403);
       if(!['pending','issue','done'].includes(d.status))return err('查核狀態不正確');
       const note=s(d.note,3000);if(d.status==='done'&&!note&&!(item.evidence||[]).length)return err('請勾選確認並填寫紀錄，或先附上查核照片');
       Object.assign(item,{status:d.status,note,updatedAt:now(),updatedBy:user.display_name,updatedById:user.id});
