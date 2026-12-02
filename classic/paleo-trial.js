@@ -11,8 +11,8 @@ function trialMailInfo(mail) {
  const raw=String(mail.subject||'')+'\n'+String(mail.body||''),fold=typeof window!=='undefined'&&window.mrcFoldText,text=fold?fold(raw):raw;
  if(!/試[做作]|试[做作]|trial\s+(?:schedule|stage|notification)|thử\s+làm/i.test(text))return null;
  const subject=String(mail.subject||''),normalized=raw.normalize('NFKC').toUpperCase();
- const models=[...new Set((normalized.match(/\b(?:SWBT|SWB|SOB|JDB|BBB|KDB|PN)[-–]?\d{3,5}(?:[-–]\d|MS|GS)?\b/g)||[]).map(x=>x.toUpperCase().replace('–','-')) )];
- const colors=[...new Set((normalized.match(/\b[A-Z]{1,3}[- ]?\d{4}[- ]?\d{3}\b/g)||[]).map(x=>x.replace(/[^A-Z0-9-]/g,'').replace(/([A-Z]+)(\d{4})(\d{3})/,'$1$2-$3')))];
+ const models=[...new Set((normalized.match(/\b(?:SWBT|SWB|SOB|JDB|BBB|KDB|PN)[-–]?\d{3,5}(?:[-–]\d|[A-Z]{1,2})?\b/g)||[]).map(x=>x.toUpperCase().replace(/[–‐‑]/g,'-')) )];
+ const colors=[...new Set((normalized.match(/\b[A-Z]{1,3}[- ]?\d{4}[- ]?\d{3}(?:[-–]\d{3})?\b/g)||[]).map(x=>x.replace(/[–‐‑]/g,'-').replace(/[^A-Z0-9-]/g,'').replace(/^([A-Z]{1,3})[- ]?(\d{4})[- ]?(\d{3})(?:-(\d{3}))?$/,(_,prefix,n1,n2,n3)=>prefix+n1+'-'+n2+(n3?'-'+n3:''))))];
  const time=subject.match(/\b\d{1,2}[\/-]\d{1,2}\s+\d{1,2}:\d{2}\b/)?.[0]||'';
  const stage=raw.match(/\b(?:MST|EST|FST|FSR)\b/i)?.[0]||(/內部全套試[做作]|内部全套试[做作]|thử làm toàn size nội bộ/i.test(raw)?'內部全套試做':'待確認');
  return {model:models.length===1?models[0]:'',color:colors.length===1?colors[0]:'',stage,time,venue:subject.match(/\b[A-Z]\dF\b/i)?.[0]||''};
@@ -26,6 +26,7 @@ function trialTitle(rule){return rule[uiLang==='en'?3:uiLang==='vi'?4:2]}
 function trialPending(t){return trialRules.filter(r=>t.items?.find(i=>i.id===r[0])?.status!=='done')}
 function prepareTrialPost(post,mail) {
  const info=trialMailInfo(mail);if(!info||post.trialReadiness)return;
+ post.model=post.model||info.model;post.color=post.color||info.color;
  const matches=trialMatches(post.model,post.color);
  post.readinessId=matches.length===1?matches[0].id:null;
  post.trialReadiness={...info,revision:0,items:trialRules.map(r=>({id:r[0],unit:r[1],status:'pending',note:''}))};

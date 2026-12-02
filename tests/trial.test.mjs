@@ -10,13 +10,17 @@ assert.equal(info.model,'SWBT-1790');assert.equal(info.color,'IW3943-700');asser
 assert.equal(context.trialMailInfo({subject:'General update',body:'Please review quality'}),null);
 const simplified=context.trialMailInfo({subject:'SWBT-1790 SU27 IW3943-700 内部全套试做 12/1 13:30 D3F',body:'试做通知'});
 assert.equal(simplified.model,'SWBT-1790');assert.equal(simplified.color,'IW3943-700');assert.equal(simplified.stage,'內部全套試做');
+const suffixed=context.trialMailInfo({subject:'SWB-1790WS (IW3953-700-002) 試做通知'});
+assert.equal(suffixed.model,'SWB-1790WS');assert.equal(suffixed.color,'IW3953-700-002');
 const mappingSource=fs.readFileSync('classic/paleo-decision.js','utf8').split('const css=')[0]+'window.mrcFoldText=foldMrcText;window.mrcCode=mrcCode;})();';
 const mappingContext={window:{},readinessProjects:[]};vm.createContext(mappingContext);vm.runInContext(mappingSource,mappingContext);
 assert.equal(mappingContext.window.mrcCode('ＳＷＢＴ－１７９０'),'SWBT1790');
 assert.equal(mappingContext.window.mrcFoldText('型号：颜色：IW3943-700'),'型體配色IW3943700');
+assert.equal(mappingContext.window.mrcFoldText('试作阶段：生产编号'), '試做階段配色');
 assert.equal(context.trialMatches('swbt-1790','IW3943-700').length,1);
 assert.equal(context.trialMatches('SWBT-1790','IW3943-701').length,0);
-const post={id:'MAIL-1',model:info.model,color:info.color};context.prepareTrialPost(post,mail);
+const post={id:'MAIL-1'};context.prepareTrialPost(post,mail);
+assert.equal(post.model,'SWBT-1790');assert.equal(post.color,'IW3943-700');
 assert.equal(post.readinessId,'R1');assert.equal(post.trialReadiness.items.length,6);assert.equal(context.trialPending(post.trialReadiness).length,6);
 post.trialReadiness.items[0].status='done';context.prepareTrialPost(post,mail);assert.equal(context.trialPending(post.trialReadiness).length,5);
 assert.equal(context.isMrcPost(post),true);assert.equal(context.isMrcPost({id:'P1'}),true);assert.equal(context.isMrcPost({id:'MRC-123',source:'工作台貼文'}),false);
