@@ -8,6 +8,12 @@ const mail={subject:'SWBT-1790 SU27 IW3943-700 thử làm toàn size nội bộ/
 const info=context.trialMailInfo(mail);
 assert.equal(info.model,'SWBT-1790');assert.equal(info.color,'IW3943-700');assert.equal(info.time,'12/1 13:30');assert.equal(info.venue,'D3F');
 assert.equal(context.trialMailInfo({subject:'General update',body:'Please review quality'}),null);
+const simplified=context.trialMailInfo({subject:'SWBT-1790 SU27 IW3943-700 内部全套试做 12/1 13:30 D3F',body:'试做通知'});
+assert.equal(simplified.model,'SWBT-1790');assert.equal(simplified.color,'IW3943-700');assert.equal(simplified.stage,'內部全套試做');
+const mappingSource=fs.readFileSync('classic/paleo-decision.js','utf8').split('const css=')[0]+'window.mrcFoldText=foldMrcText;window.mrcCode=mrcCode;})();';
+const mappingContext={window:{},readinessProjects:[]};vm.createContext(mappingContext);vm.runInContext(mappingSource,mappingContext);
+assert.equal(mappingContext.window.mrcCode('ＳＷＢＴ－１７９０'),'SWBT1790');
+assert.equal(mappingContext.window.mrcFoldText('型号：颜色：IW3943-700'),'型體配色IW3943700');
 assert.equal(context.trialMatches('swbt-1790','IW3943-700').length,1);
 assert.equal(context.trialMatches('SWBT-1790','IW3943-701').length,0);
 const post={id:'MAIL-1',model:info.model,color:info.color};context.prepareTrialPost(post,mail);
@@ -16,4 +22,4 @@ post.trialReadiness.items[0].status='done';context.prepareTrialPost(post,mail);a
 assert.equal(context.isMrcPost(post),true);assert.equal(context.isMrcPost({id:'P1'}),true);assert.equal(context.isMrcPost({id:'MRC-123',source:'工作台貼文'}),false);
 for(const file of fs.readdirSync('classic').filter(f=>f.endsWith('.js')))new vm.Script(fs.readFileSync('classic/'+file,'utf8'));
 for(const match of fs.readFileSync('classic/index.html','utf8').matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
-console.log('Trial classifier, idempotency, MRC membership and browser script syntax passed');
+console.log('Trial classifier, Simplified/Traditional mapping, idempotency, MRC membership and browser script syntax passed');

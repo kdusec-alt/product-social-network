@@ -8,17 +8,17 @@ const trialRules = [
  ['machine','IKT','100% 量產標準機台','Production-standard equipment','Thiết bị chuẩn sản xuất','針車、底加、組裝貼合設備、治工具及工裝夾具設定須與日後量產規範 100% 一致。']
 ];
 function trialMailInfo(mail) {
- const text=String(mail.subject||'')+'\n'+String(mail.body||'');
- if(!/試[做作]|trial\s+(?:schedule|stage|notification)|thử\s+làm/i.test(text))return null;
- const subject=String(mail.subject||'');
- const models=[...new Set((subject.match(/\b(?:SWBT|SWB|SOB|JDB|BBB|KDB|PN)-\d{3,5}(?:MS|GS|-\d)?\b/gi)||text.match(/\b(?:SWBT|SWB|SOB|JDB|BBB|KDB|PN)-\d{3,5}(?:MS|GS|-\d)?\b/gi)||[]).map(x=>x.toUpperCase()))];
- const colors=[...new Set((subject.match(/\b[A-Z]{1,3}\d{4}-\d{3}\b/gi)||text.match(/\b[A-Z]{1,3}\d{4}-\d{3}\b/gi)||[]).map(x=>x.toUpperCase()))];
+ const raw=String(mail.subject||'')+'\n'+String(mail.body||''),fold=typeof window!=='undefined'&&window.mrcFoldText,text=fold?fold(raw):raw;
+ if(!/試[做作]|试[做作]|trial\s+(?:schedule|stage|notification)|thử\s+làm/i.test(text))return null;
+ const subject=String(mail.subject||''),normalized=raw.normalize('NFKC').toUpperCase();
+ const models=[...new Set((normalized.match(/\b(?:SWBT|SWB|SOB|JDB|BBB|KDB|PN)[-–]?\d{3,5}(?:[-–]\d|MS|GS)?\b/g)||[]).map(x=>x.toUpperCase().replace('–','-')) )];
+ const colors=[...new Set((normalized.match(/\b[A-Z]{1,3}[- ]?\d{4}[- ]?\d{3}\b/g)||[]).map(x=>x.replace(/[^A-Z0-9-]/g,'').replace(/([A-Z]+)(\d{4})(\d{3})/,'$1$2-$3')))];
  const time=subject.match(/\b\d{1,2}[\/-]\d{1,2}\s+\d{1,2}:\d{2}\b/)?.[0]||'';
- const stage=text.match(/\b(?:MST|EST|FST|FSR)\b/i)?.[0]||(/內部全套試[做作]|thử làm toàn size nội bộ/i.test(text)?'內部全套試做':'待確認');
+ const stage=raw.match(/\b(?:MST|EST|FST|FSR)\b/i)?.[0]||(/內部全套試[做作]|内部全套试[做作]|thử làm toàn size nội bộ/i.test(raw)?'內部全套試做':'待確認');
  return {model:models.length===1?models[0]:'',color:colors.length===1?colors[0]:'',stage,time,venue:subject.match(/\b[A-Z]\dF\b/i)?.[0]||''};
 }
 function trialMatches(model,color,projects=readinessProjects) {
- const norm=v=>String(v||'').trim().toUpperCase();
+ const norm=v=>typeof window!=='undefined'&&window.mrcCode?window.mrcCode(v):String(v||'').normalize('NFKC').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
  return projects.filter(p=>norm(model)&&norm(color)&&norm(p.model)===norm(model)&&norm(p.color)===norm(color));
 }
 function isMrcPost(post) {return !!post.trialReadiness||!!post.readinessId||readinessProjects.some(p=>p.postId===post.id)||/readiness|型體就緒|sẵn sàng/i.test(post.source||'')||post.stage==='VP Model Readiness';}

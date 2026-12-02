@@ -32,3 +32,11 @@
 ## 範圍
 
 D1 物件層採 1 MiB 單項、300 MiB 總量及 400 MiB 頁面用量寫入保護，適合小型展示與 debug。這些不是伺服器硬碟極限；正式環境需由 IT 評估容量、備份、多使用者同時寫入及身分認證。GitHub 是程式主來源，不是使用者資料儲存位置。
+
+
+
+## MRC decision center and company LLM
+
+The classic MRC directory includes the readiness radar, evidence-based six-item trial gate, meeting brief, similar closed-case lookup, and change impact log. Traditional/Simplified aliases are normalized alongside Unicode NFKC, case, and punctuation for field labels and model/color codes. Original email text remains unchanged. Exact model + color matches are linked automatically; ambiguous or incomplete matches must be confirmed by a person.
+
+The LLM route is provider-neutral and accepts an OpenAI-compatible `/chat/completions` endpoint. Set `MRC_LLM_API_URL`, `MRC_LLM_MODEL`, and (when required) `MRC_LLM_API_KEY` as private runtime variables/secrets. Never commit the key. Until configured, deterministic local drafts, rule-based impact mapping, and lexical similarity remain available; generated summaries are always marked for human review.
