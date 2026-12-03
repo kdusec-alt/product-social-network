@@ -301,11 +301,19 @@ async function handleApi(request,env,url) {
     if(kind==='projects'&&!previous&&user.role!=='admin'&&user.unit!=='PM')return err('只有 PM 可建立型體',403);
     if(kind==='projects' && previous && user.role!=='admin'&&user.unit!=='PM') {
       const before=previous.data?.items||[],after=entry.items||[];
+      const protectedFields=['model','code','color','colorway','factory','season','td','pm','trialDate','launch','note','modelId'];
+      if(protectedFields.some(field=>JSON.stringify(previous.data?.[field]??null)!==JSON.stringify(entry[field]??entry.data?.[field]??null)))return err('只有 PM／管理者可以編輯 MRC 型體主檔',403);
       if(before.some(item=>item.unit!==user.unit&&JSON.stringify(item)!==JSON.stringify(after.find(row=>row.id===item.id&&row.unit===item.unit))))return err('只能更新所屬單位的檢核',403);
     }
     let data=entry;
     if(kind==='projects'){
       data={...entry,trialChecks:previous?.data?.trialChecks||newMrcTrialChecks(),trialChecksRevision:Number(previous?.data?.trialChecksRevision)||0};
+      if(previous&&user.role!=='admin'&&user.unit!=='PM'){
+        const safe={...previous.data,...entry};
+        for(const field of ['model','code','color','colorway','factory','season','td','pm','trialDate','launch','note','modelId'])safe[field]=previous.data?.[field];
+        safe.items=previous.data?.items||[];
+        data={...safe,trialChecks:previous.data?.trialChecks||newMrcTrialChecks(),trialChecksRevision:Number(previous.data?.trialChecksRevision)||0};
+      }
     }
     if(kind==='posts'&&previous&&previous.actorId!==user.id&&user.role!=='admin') {
       const existing=previous.data,oldComments=existing.comments||[],incoming=entry.comments||[];

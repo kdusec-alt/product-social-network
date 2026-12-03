@@ -69,9 +69,9 @@
     for (const item of items) {
       const history=Array.isArray(item.history)?item.history:[];
       if (history.length) {
-        for (const entry of history) events.push(makeEvent('mrc',entry.at||entry.time||item.updated,entry.by||entry.updatedBy||item.updatedBy,item.zh||item.title_zh||item.title||item.id,entry.note||entry.response||item.response||item.note||'',project.id,item.unit,entry.progress||entry.status||item.status,null,null));
+        for (const entry of history) events.push(makeEvent('mrc',entry.at||entry.time||item.updated,entry.by||entry.updatedBy||item.updatedBy,item.zh||item.title_zh||item.title||item.id,entry.note||entry.response||item.response||item.note||'',project.id,item.unit,entry.progress||entry.status||item.status,null,null,item._sourceKind||'project'));
       } else {
-        events.push(makeEvent('mrc',item.updated||item.updatedAt||item.updated_at||project.createdAt||project.created_at,item.updatedBy||item.updated_by||'',item.zh||item.title_zh||item.title||item.id,item.response||item.note||'',project.id,item.unit,item.status,null,null));
+        events.push(makeEvent('mrc',item.updated||item.updatedAt||item.updated_at||project.createdAt||project.created_at,item.updatedBy||item.updated_by||'',item.zh||item.title_zh||item.title||item.id,item.response||item.note||'',project.id,item.unit,item.status,null,null,item._sourceKind||'project'));
       }
     }
     return {items,events};
@@ -113,6 +113,10 @@
       if(!product.projects.some(row=>row.id===project.id))product.projects.push(project);
       product.modelId=product.modelId||project.modelId||'';
       for(const item of (typeof projectItems==='function'?projectItems(project):(project.items||[])))upsertItem(product,item,'project',project);
+      for(const check of project.trialChecks||[]){
+        const trialItem={...check,id:'TRIAL:'+check.id,template_id:'TRIAL:'+check.id,title:check.title||check.id,title_zh:check.title||check.id,zh:check.title||check.id,unit:check.unit,status:check.status||'pending',note:check.note||'',response:check.note||'',updated_at:check.updatedAt||'',updated:check.updatedAt||'',updated_by_name:check.updatedBy||'',updatedBy:check.updatedBy||'',projectId:project.id,_sourceKind:'trial-check'};
+        upsertItem(product,trialItem,'trial-project',project);
+      }
     }
     for(const post of posts||[])if(postModel(post)&&postColor(post))ensure(postModel(post),postColor(post));
     const productTokens=[...map.values()].map(product=>({product,model:norm(product.model),color:norm(product.color)}));
@@ -150,8 +154,8 @@
     }
     for(const product of map.values())for(const item of product.items){
       const history=Array.isArray(item.history)?item.history:[];
-      if(history.length){for(const entry of history)product.events.push(makeEvent('mrc',entry.at||entry.time||item.updated||item.updated_at,entry.by||entry.updatedBy||item.updatedBy||item.updated_by_name,item.zh||item.title_zh||item.title||item.id,entry.note||entry.response||item.response||item.note||'',item.projectId||item.modelId||product.modelId,item.unit,entry.progress||entry.status||item.status,null,null,item.projectId?'project':'database'))}
-      else product.events.push(makeEvent('mrc',item.updated||item.updated_at||item.updatedAt,item.updatedBy||item.updated_by_name||item.updated_by||'',item.zh||item.title_zh||item.title||item.id,item.response||item.note||'',item.projectId||item.modelId||product.modelId,item.unit,item.status,null,null,item.projectId?'project':'database'));
+      if(history.length){for(const entry of history)product.events.push(makeEvent('mrc',entry.at||entry.time||item.updated||item.updated_at,entry.by||entry.updatedBy||item.updatedBy||item.updated_by_name,item.zh||item.title_zh||item.title||item.id,entry.note||entry.response||item.response||item.note||'',item.projectId||item.modelId||product.modelId,item.unit,entry.progress||entry.status||item.status,null,null,item._sourceKind||(item.projectId?'project':'database')))}
+      else product.events.push(makeEvent('mrc',item.updated||item.updated_at||item.updatedAt,item.updatedBy||item.updated_by_name||item.updated_by||'',item.zh||item.title_zh||item.title||item.id,item.response||item.note||'',item.projectId||item.modelId||product.modelId,item.unit,item.status,null,null,item._sourceKind||(item.projectId?'project':'database')));
     }
     unlinkedPosts=unresolved;
     return [...map.values()].sort((a,b)=>a.model.localeCompare(b.model)||a.color.localeCompare(b.color));
@@ -250,7 +254,7 @@
   area.addEventListener('click',async event=>{
     const stage=event.target.closest('[data-kb-stage]');if(stage){selectedStage=stage.dataset.kbStage;draw();return}
     const postButton=event.target.closest('[data-kb-open-post]');if(postButton){openPost(postButton.dataset.kbOpenPost);return}
-    const checklistButton=event.target.closest('[data-kb-open-checklist]');if(checklistButton){if(checklistButton.dataset.kbSourceKind==='database')openDatabaseChecklist(checklistButton.dataset.kbOpenChecklist,checklistButton.dataset.kbUnit||'');else openReadyDetail(checklistButton.dataset.kbOpenChecklist,checklistButton.dataset.kbUnit||undefined);return}
+    const checklistButton=event.target.closest('[data-kb-open-checklist]');if(checklistButton){if(checklistButton.dataset.kbSourceKind==='database')openDatabaseChecklist(checklistButton.dataset.kbOpenChecklist,checklistButton.dataset.kbUnit||'');else if(checklistButton.dataset.kbSourceKind==='trial-check')window.openMrcProject?.(checklistButton.dataset.kbOpenChecklist,checklistButton.dataset.kbUnit||undefined);else openReadyDetail(checklistButton.dataset.kbOpenChecklist,checklistButton.dataset.kbUnit||undefined);return}
     const markButton=event.target.closest('[data-kb-mark]');if(!markButton)return;
     if(!activeUser){toast(t('signIn'));return}
     const postId=markButton.dataset.kbMark,name=markButton.dataset.commentName,time=markButton.dataset.commentTime,text=markButton.dataset.commentText;
@@ -268,3 +272,4 @@
   window.addEventListener('classicProjectsChanged',()=>{if(view==='knowledge')draw()});
   window.addEventListener('storage',event=>{if(['mrcDemoPosts','mrcReadinessProjects'].includes(event.key)&&view==='knowledge')draw()});
 })();
+
