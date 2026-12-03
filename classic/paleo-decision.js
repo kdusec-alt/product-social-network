@@ -46,8 +46,8 @@
   });
  }
  function relatedPostHtml(post){
-  const assignments=post.assignments||[],comments=post.comments||[],latest=comments.at(-1);
-  return `<details class="mrcRelatedPost"><summary><b>${escText(post.title||post.model||'MRC 討論')}</b><span>${escText(post.status||'')} · ${assignments.filter(a=>a.status==='done').length}/${assignments.length} 單位回覆</span></summary><p>${escText(post.body||'')}</p>${assignments.length?`<div class="mrcRelatedUnits">${assignments.map(a=>`<div><b>@${escText(a.assignee)}</b><span>${escText(a.request||'')}</span><small>${escText(a.status==='done'?'已回覆':'待回覆')}${a.response?' · '+escText(a.response):''}${a.due?' · '+escText(a.due):''}</small></div>`).join('')}</div>`:''}${comments.length?`<div class="mrcRelatedComments"><b>討論紀錄 ${comments.length}</b>${comments.slice(-3).map(c=>`<p><strong>${escText(c.name||'')}</strong> · ${escText(c.time||'')}<br>${escText(c.text||'')}</p>`).join('')}${comments.length>3?`<small>顯示最近 3 則；完整紀錄仍保留在動態牆。</small>`:''}</div>`:''}<small>${escText(post.source||'')} · ${escText(post.time||'')}</small></details>`;
+  const assignments=post.assignments||[],comments=post.comments||[],project=readinessProjects.find(row=>row.id===post.readinessId||row.postId===post.id)||(()=>{const matches=mrcMapMatches(post.model,post.color);return matches.length===1?matches[0]:null})();
+  return `<details class="mrcRelatedPost"><summary><b>${escText(post.title||post.model||'MRC 討論')}</b><span>${escText(post.status||'')} · ${assignments.filter(a=>a.status==='done').length}/${assignments.length} 單位回覆</span></summary><p>${escText(post.body||'')}</p><div class="mrcActionRow"><button class="mrcProjectAction" type="button" data-mrc-open-discussion="${escText(post.id)}">開啟原討論／回覆</button>${project?`<button class="mrcProjectAction" type="button" data-mrc-open-workspace="${escText(project.id)}">開啟此型體工作區</button>`:''}</div>${assignments.length?`<div class="mrcRelatedUnits">${assignments.map(a=>`<div><b>@${escText(a.assignee)}</b><span>${escText(a.request||'')}</span><small>${escText(a.status==='done'?'已回覆':'待回覆')}${a.response?' · '+escText(a.response):''}${a.due?' · '+escText(a.due):''} <button class="mrcProjectAction" type="button" data-mrc-open-unit="${escText(project?.id||'')}" data-mrc-unit="${escText(a.assignee)}" data-mrc-post="${escText(post.id)}">${project?'編輯單位回報':'開啟討論回報'}</button></small></div>`).join('')}</div>`:''}${comments.length?`<div class="mrcRelatedComments"><b>討論紀錄 ${comments.length}</b>${comments.slice(-3).map(c=>`<p><strong>${escText(c.name||'')}</strong> · ${escText(c.time||'')}<br>${escText(c.text||'')}</p>`).join('')}${comments.length>3?`<small>顯示最近 3 則；完整紀錄仍保留在動態牆。</small>`:''}</div>`:''}<small>${escText(post.source||'')} · ${escText(post.time||'')}</small></details>`;
  }
  function renderRadar(){
   const host=document.querySelector('.mrcDirectory');if(!host||host.hidden)return;
@@ -65,6 +65,9 @@
   radar.querySelector('[data-mrc-refresh]').onclick=async()=>{await loadRecords();render()};
   radar.querySelector('[data-mrc-brief]').onclick=()=>chooseProject('brief');
   radar.querySelectorAll('[data-mrc-edit-project]').forEach(b=>b.onclick=()=>editProject(b.dataset.mrcEditProject));
+  radar.querySelectorAll('[data-mrc-open-workspace]').forEach(b=>b.onclick=()=>window.openMrcProject?.(b.dataset.mrcOpenWorkspace));
+  radar.querySelectorAll('[data-mrc-open-unit]').forEach(b=>b.onclick=()=>{if(b.dataset.mrcOpenUnit)openReadyDetail(b.dataset.mrcOpenUnit,b.dataset.mrcUnit);else openMrcDiscussion(b.dataset.mrcPost)});
+  radar.querySelectorAll('[data-mrc-open-discussion]').forEach(b=>b.onclick=()=>openMrcDiscussion(b.dataset.mrcOpenDiscussion));
   radar.querySelectorAll('[data-mrc-brief-one]').forEach(b=>b.onclick=()=>makeBrief(b.dataset.mrcBriefOne));
   radar.querySelector('[data-mrc-change]').onclick=()=>chooseProject('change');
   radar.querySelectorAll('[data-mrc-change-one]').forEach(b=>b.onclick=()=>changeForm(b.dataset.mrcChangeOne));
@@ -72,6 +75,7 @@
   radar.querySelectorAll('[data-mrc-check-save]').forEach(button=>button.onclick=()=>{const project=readinessProjects.find(p=>p.id===button.closest('[data-mrc-project-card]')?.dataset.mrcProjectCard),item=project?.trialChecks.find(x=>x.id===button.dataset.mrcCheckSave),row=button.closest('[data-mrc-check-row]');if(!project||!item)return;const status=row.querySelector('[data-mrc-check-state]').value,note=row.querySelector('[data-mrc-note]').value.trim();if(status==='issue'&&!note)return toast(tr('請先填寫異常內容','Describe the issue first','Hãy ghi rõ bất thường'));saveProjectCheck(project,item.id,{status,note})});
   radar.querySelectorAll('[data-mrc-check-upload]').forEach(input=>input.onchange=()=>{const project=readinessProjects.find(p=>p.id===input.closest('[data-mrc-project-card]')?.dataset.mrcProjectCard);if(project)uploadProjectCheckPhoto(project,input.dataset.mrcCheckUpload,input)});
  }
+ function openMrcDiscussion(postId){const button=document.querySelector(`#posts [data-action="detail"][data-id="${CSS.escape(postId)}"]`);if(button){button.click();return}const post=posts.find(row=>row.id===postId);if(!post)return toast('找不到原始討論紀錄');modal('原始討論／回覆',`<div class="notice">${escText(post.model)} / ${escText(post.color)} · ${escText(post.source)}</div><h3>${escText(post.title)}</h3><p>${escText(post.body)}</p>${(post.comments||[]).map(row=>`<p><b>${escText(row.name)} · ${escText(row.time)}</b><br>${escText(row.text)}</p>`).join('')}<p>請從動態牆原討論卡片回覆，確保回覆紀錄保存到原貼文。</p>`,'detail')}
  function editProject(projectId){
   const project=readinessProjects.find(row=>row.id===projectId);if(!project)return;
   const canManage=activeUser?.role==='admin'||activeUnit==='管理者'||activeUnit==='PM';
