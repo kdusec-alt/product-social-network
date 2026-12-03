@@ -31,7 +31,26 @@ for(const account of Object.keys(profiles)){const r=await req('/api/login',accou
 const members=await (await req('/api/users','tino')).json();for(const a of Object.keys(profiles))assert.ok(members.some(m=>m.id==='demo:'+a));
 const post={id:'SHARE',author:'Tino',model:'TEST-1',color:'TEST-001',title:'Shared',comments:[]};assert.equal((await req('/api/classic-state/posts/SHARE','tino','PUT',post)).status,200);
 assert.equal((await (await req('/api/classic-state?kind=posts','tino1')).json())[0].data.title,'Shared');
+
 assert.equal((await req('/api/classic-state/posts/SHARE','tino1','DELETE')).status,403);
+// Six pre-trial checks belong to the MRC model record, are auditable, and support evidence uploads.
+const mrcProject={id:'READY-MRC',model:'BBB-1988',color:'BTWA-300',items:[],season:'SU27',factory:'A'};
+assert.equal((await req('/api/classic-state/projects/READY-MRC','tino','PUT',mrcProject)).status,200);
+let mrcState=(await (await req('/api/classic-state?kind=projects','tino1')).json()).find(row=>row.id==='READY-MRC').data;
+assert.equal(mrcState.trialChecks.length,6);assert.equal(mrcState.trialChecks.every(x=>x.status==='pending'),true);
+assert.equal((await req('/api/classic-mrc/READY-MRC/checks','tino1','PATCH',{itemId:'machine',status:'done',note:'machine signed',revision:0})).status,403);
+const mrcCheckResponse=await req('/api/classic-mrc/READY-MRC/checks','tino4','PATCH',{itemId:'machine',status:'done',note:'CM 確認量產標準機台',revision:0});
+assert.equal(mrcCheckResponse.status,200,await mrcCheckResponse.clone().text());const mrcChecked=await mrcCheckResponse.json();
+assert.equal(mrcChecked.data.trialChecks.find(x=>x.id==='machine').updatedBy,'CM Tino');assert.equal(mrcChecked.data.trialChecksRevision,1);
+const mrcPhotoResponse=await req('/api/mrc-check-evidence?project=READY-MRC&item=flow&name=flow.png&mime=image/png','tino2','POST',original,true);
+assert.equal(mrcPhotoResponse.status,200,await mrcPhotoResponse.clone().text());const mrcPhoto=await mrcPhotoResponse.json();
+assert.equal(mrcPhoto.project.data.trialChecks.find(x=>x.id==='flow').evidence[0].name,'flow.png');assert.equal(mrcPhoto.project.data.trialChecksRevision,2);
+const mrcPhotoRead=await req('/api/classic-attachments/'+mrcPhoto.id,'tino3');assert.equal(mrcPhotoRead.status,200);assert.deepEqual(new Uint8Array(await mrcPhotoRead.arrayBuffer()),original);
+assert.equal((await req('/api/classic-mrc/READY-MRC/checks','tino4','PATCH',{itemId:'flow',status:'done',note:'stale change',revision:1})).status,409);
+assert.equal((await req('/api/classic-state/projects/READY-MRC','tino','PUT',{...mrcChecked.data,id:'READY-MRC',model:'BBB-1988',color:'BTWA-300',items:[]})).status,200);
+mrcState=(await (await req('/api/classic-state?kind=projects','tino1')).json()).find(row=>row.id==='READY-MRC').data;
+assert.equal(mrcState.trialChecks.find(x=>x.id==='machine').status,'done');assert.equal(mrcState.trialChecks.find(x=>x.id==='flow').evidence[0].name,'flow.png');
+
 const upload=await req('/api/classic-attachments?post=SHARE&name=test.png&mime=image/png','tino','POST',original,true);assert.equal(upload.status,201,await upload.clone().text());const attachment=await upload.json();
 const download=await req('/api/classic-attachments/'+attachment.id,'tino1');assert.equal(download.status,200);assert.deepEqual(new Uint8Array(await download.arrayBuffer()),original);
 assert.equal((await req('/api/classic-attachments/'+attachment.id,'anonymous')).status,401);
@@ -54,7 +73,7 @@ assert.equal(recipientInbox[0].sender_id,'demo:tino3');
 assert.equal(recipientInbox[0].body,'Message for tino2');
 assert.equal((await (await req('/api/messages?with=demo:tino3','tino2')).json())[0].body,'Message for tino2');
 assert.equal((await (await req('/api/messages','tino1')).json()).some(message=>message.body==='Message for tino2'),false);
-console.log('D1 storage passed: binary/text roundtrip, overwrite/delete quota accounting, pagination, size/quota rejection, four logins/members, shared post/attachment ACLs, audited trial evidence/checks and direct messages');
+console.log('D1 storage passed: binary/text roundtrip, overwrite/delete quota accounting, pagination, size/quota rejection, four logins/members, shared post/attachment ACLs, MRC-owned six-check authorization, revision conflict, photo evidence and project-save preservation, audited trial evidence/checks and direct messages');
 
 const spoof=await app.fetch(new Request('https://test.example/api/me',{headers:{'oai-authenticated-user-id':'demo:tino','oai-authenticated-user-email':'tino@paleonet.demo'}}),env);assert.equal(spoof.status,401);
 

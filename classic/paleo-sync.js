@@ -22,6 +22,7 @@
   }
   async function remote(kind) { return request('?kind='+kind); }
   window.acceptClassicRecord = record => known.posts.set(record.id,JSON.stringify(record.data));
+  window.acceptClassicProjectRecord = record => known.projects.set(record.id,JSON.stringify(record.data));
   window.persistClassicPost = async post => {
     const record = await request('/posts/'+encodeURIComponent(post.id),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(post)});
     known.posts.set(post.id,JSON.stringify(record.data));
@@ -71,17 +72,8 @@
   function detectMentions(records) {
     const names = new Set([activePersona, activeUnit, activeUser?.name, activeUser?.account, identity?.name, identity?.unit].filter(Boolean).map(x=>x.toLowerCase()));
     const existing = new Set(notifications.filter(n=>isMine(n.recipient)).map(n=>n.postId));
-    const alertIds = new Set(notifications.map(n=>n.id));
     let changed=false;
     for (const {data:p} of records) {
-      if(p.trialReadiness && (p.tagRefs||[]).some(t=>names.has(String(t.name).toLowerCase()))){
-        const alertId='trial:'+identity.id+':'+p.id+':'+(p.trialReadiness.revision||0);
-        if(!alertIds.has(alertId)){
-          const pending=(p.trialReadiness.items||[]).filter(i=>i.status!=='done');
-          notifications.unshift({id:alertId,recipient:activePersona,actor:p.author,postId:p.id,model:p.model,color:p.color,title:'試做前查核 · '+(pending.length?'未就緒 '+pending.length+'/6 · '+[...new Set(pending.map(i=>i.unit))].join('、'):'六項已確認'),time:p.time,read:false});
-          alertIds.add(alertId);changed=true;existing.add(p.id);
-        }
-      }
       if(existing.has(p.id) || !(p.tagRefs||[]).some(t=>t.marker==='@' && names.has(String(t.name).toLowerCase()))) continue;
       notifications.unshift({id:'mention:'+identity.id+':'+p.id, recipient:activePersona, actor:p.author, postId:p.id,
         model:p.model,color:p.color,title:p.title,time:p.time,read:false});

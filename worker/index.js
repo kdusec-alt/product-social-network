@@ -10,6 +10,15 @@ const now = () => new Date().toISOString();
 const id = () => crypto.randomUUID();
 const s = (value,max=1000) => String(value??'').trim().slice(0,max);
 const allowedStatus = new Set(['open','progress','verify','closed']);
+const mrcTrialCheckDefinitions=[
+  ['sample','CM','確認鞋','MST/EST：RFC 確認鞋；FST/FSR：PROD.CFM。試做前由 CM 實體點收核對。'],
+  ['flow','PED','PFC / BPFC 流程圖','各階段獨立 ZZ 版、標記變更並完成簽核；試做前 2 個工作天提交。'],
+  ['mold','ME','模具與 E-file 驗證','確認大／中／小或全套 E-file；底加當日確認 A mold，海外級放尺寸與比率需對齊。'],
+  ['material','資材','材料 MCS# 與數量','材料及色號須有 MCS# 批准；MST 至少 5 雙，EST/FST 每尺寸至少 2 雙。'],
+  ['chemical','CE','CSS 化學流程簽核','全套底加前完成 CSS 測試；CE 通過後 1 個工作天內簽核並通知 PMO／CM。'],
+  ['machine','IKT','100% 量產標準機台','針車、底加、組裝貼合設備、治工具及夾具設定須與日後量產規範一致。']
+];
+const newMrcTrialChecks=()=>mrcTrialCheckDefinitions.map(([id,unit,title,rule])=>({id,unit,title,rule,status:'pending',note:'',evidence:[]}));
 
 const hex=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(x=>x.toString(16).padStart(2,'0')).join('');
 async function demoUser(request,env){const token=(request.headers.get('cookie')||'').match(/(?:^|;\s*)paleo_session=([a-f0-9]{64})(?:;|$)/)?.[1];if(!token)return null;return env.DB.prepare('SELECT u.* FROM demo_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?').bind(await hex(token),now()).first()}
@@ -180,6 +189,37 @@ async function handleApi(request,env,url) {
     return json(rows);
   }
   const classicAttachmentPath=path.match(/^\/api\/classic-attachments\/([a-zA-Z0-9_-]+)$/);
+  const mrcCheckPath=path.match(/^\/api\/classic-mrc\/([a-zA-Z0-9_-]+)\/checks$/);
+  if(mrcCheckPath&&method==='PATCH'){
+    const key=`classic/projects/${mrcCheckPath[1]}.json`,stored=await env.BUCKET.get(key);if(!stored)return err('找不到 MRC 型體',404);
+    const project=JSON.parse(await stored.text());if(project.deleted)return err('MRC 型體已刪除',404);
+    const data=project.data||{},checks=Array.isArray(data.trialChecks)?data.trialChecks:newMrcTrialChecks(),revision=Number(data.trialChecksRevision)||0,d=await body(request);
+    if(d.revision!==revision)return err('六項查核已由其他人更新，請重新載入後再試。',409);
+    const item=checks.find(row=>row.id===s(d.itemId,40));if(!item)return err('MRC 六項查核編號不正確',404);
+    if(user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==item.unit)return err('僅 CM、負責單位或 PM 可更新此查核',403);
+    if(!['pending','issue','done'].includes(d.status))return err('查核狀態不正確');
+    const note=s(d.note,3000);if(d.status==='done'&&!note&&!(item.evidence||[]).length)return err('請填寫確認紀錄或先附上查核照片');
+    Object.assign(item,{status:d.status,note,updatedAt:now(),updatedBy:user.display_name,updatedById:user.id});
+    data.trialChecks=checks;data.trialChecksRevision=revision+1;project.data=data;project.updatedAt=now();
+    await env.BUCKET.put(key,JSON.stringify(project),{httpMetadata:{contentType:'application/json'}});
+    await audit(env,user,'mrc_trial_check','classic_project',project.id,{itemId:item.id,status:item.status,revision:data.trialChecksRevision});return json(project);
+  }
+  if(path==='/api/mrc-check-evidence'&&method==='POST'){
+    const projectId=s(url.searchParams.get('project'),120),itemId=s(url.searchParams.get('item'),40),name=s(url.searchParams.get('name'),240),mime=s(url.searchParams.get('mime'),80).toLowerCase();
+    if(!/^[a-zA-Z0-9_-]+$/.test(projectId)||!itemId||!name||!['image/png','image/jpeg','image/gif','image/webp','image/bmp'].includes(mime))return err('MRC 查核照片資料不正確');
+    const key=`classic/projects/${projectId}.json`,stored=await env.BUCKET.get(key);if(!stored)return err('找不到 MRC 型體',404);
+    const project=JSON.parse(await stored.text());if(project.deleted)return err('MRC 型體已刪除',404);
+    const data=project.data||{},checks=Array.isArray(data.trialChecks)?data.trialChecks:newMrcTrialChecks(),item=checks.find(row=>row.id===itemId);if(!item)return err('MRC 六項查核編號不正確',404);
+    if(user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==item.unit)return err('僅 CM、負責單位或 PM 可附加查核照片',403);
+    const length=Number(request.headers.get('content-length')||0);if(length>8*1024*1024)return err('單張圖片上限 8 MB',413);
+    const bytes=await request.arrayBuffer();if(!bytes.byteLength||bytes.byteLength>8*1024*1024)return err('圖片大小需大於 0 且不超過 8 MB',413);
+    const attachmentId=id(),uploadedAt=now(),objectKey=`classic/attachments/${attachmentId}.bin`,metadata={id:attachmentId,projectId,trialItemId:itemId,ownerId:user.id,name,mime,size:bytes.byteLength,objectKey,uploadedAt,uploadedBy:user.display_name};
+    await env.BUCKET.put(objectKey,bytes,{httpMetadata:{contentType:mime}});await env.BUCKET.put(`classic/attachments/${attachmentId}.json`,JSON.stringify(metadata),{httpMetadata:{contentType:'application/json'}});
+    item.evidence=Array.isArray(item.evidence)?item.evidence:[];item.evidence.push({attachmentId,name,mime,size:bytes.byteLength,uploadedAt,uploadedBy:user.display_name,uploadedById:user.id});
+    data.trialChecks=checks;data.trialChecksRevision=(Number(data.trialChecksRevision)||0)+1;project.data=data;project.updatedAt=uploadedAt;
+    await env.BUCKET.put(key,JSON.stringify(project),{httpMetadata:{contentType:'application/json'}});await audit(env,user,'mrc_trial_evidence','classic_project',projectId,{itemId,attachmentId,name,mime,size:bytes.byteLength,revision:data.trialChecksRevision});
+    return json({id:attachmentId,name,mime,size:bytes.byteLength,uploadedAt,uploadedBy:user.display_name,revision:data.trialChecksRevision,project});
+  }
   if(path==='/api/classic-attachments' && method==='POST') {
     const postId=s(url.searchParams.get('post'),120),name=s(url.searchParams.get('name'),240),mime=s(url.searchParams.get('mime'),80).toLowerCase(),trialItemId=s(url.searchParams.get('trialItem'),40);
     if(!/^[a-zA-Z0-9_-]+$/.test(postId)||!name||!['image/png','image/jpeg','image/gif','image/webp','image/bmp'].includes(mime))return err('郵件圖片資料不正確');
@@ -210,8 +250,8 @@ async function handleApi(request,env,url) {
   if(classicAttachmentPath&&method==='GET') {
     const attachmentId=classicAttachmentPath[1],metadataObject=await env.BUCKET.get(`classic/attachments/${attachmentId}.json`);if(!metadataObject)return err('找不到郵件圖片',404);
     let metadata;try{metadata=JSON.parse(await metadataObject.text())}catch{return err('圖片資料格式錯誤',409)}
-    const postObject=await env.BUCKET.get(`classic/posts/${metadata.postId}.json`);if(!postObject)return err('找不到對應貼文',404);
-    let postRecord;try{postRecord=JSON.parse(await postObject.text())}catch{return err('貼文資料格式錯誤',409)}if(postRecord.deleted)return err('貼文已刪除',404);
+    if(metadata.projectId){const projectObject=await env.BUCKET.get(`classic/projects/${metadata.projectId}.json`);if(!projectObject)return err('找不到對應 MRC 型體',404);let project;try{project=JSON.parse(await projectObject.text())}catch{return err('MRC 資料格式錯誤',409)}if(project.deleted)return err('MRC 型體已刪除',404)}
+    else{const postObject=await env.BUCKET.get(`classic/posts/${metadata.postId}.json`);if(!postObject)return err('找不到對應貼文',404);let postRecord;try{postRecord=JSON.parse(await postObject.text())}catch{return err('貼文資料格式錯誤',409)}if(postRecord.deleted)return err('貼文已刪除',404)}
     const image=await env.BUCKET.get(metadata.objectKey);if(!image)return err('圖片檔案不存在',404);
     const response=new Response(image.body,{headers:{'content-type':metadata.mime,'content-length':String(metadata.size),'content-disposition':`inline; filename*=UTF-8''${encodeURIComponent(metadata.name)}`,'cache-control':'private, max-age=300','x-content-type-options':'nosniff'}});return response;
   }
@@ -264,6 +304,9 @@ async function handleApi(request,env,url) {
       if(before.some(item=>item.unit!==user.unit&&JSON.stringify(item)!==JSON.stringify(after.find(row=>row.id===item.id&&row.unit===item.unit))))return err('只能更新所屬單位的檢核',403);
     }
     let data=entry;
+    if(kind==='projects'){
+      data={...entry,trialChecks:previous?.data?.trialChecks||newMrcTrialChecks(),trialChecksRevision:Number(previous?.data?.trialChecksRevision)||0};
+    }
     if(kind==='posts'&&previous&&previous.actorId!==user.id&&user.role!=='admin') {
       const existing=previous.data,oldComments=existing.comments||[],incoming=entry.comments||[];
       const added=incoming.filter(comment=>!oldComments.some(row=>row.name===comment.name&&row.time===comment.time&&row.text===comment.text));
