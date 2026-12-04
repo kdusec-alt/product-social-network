@@ -410,7 +410,7 @@ const readinessMasterGroups=[
  ]}
 ];
 function readyFieldMarkup([key,label,type,existingId],values={},autoDate=''){
- let val=existingId?document.getElementById(existingId)?.value:(values[key]||'');
+ let val=existingId?(document.getElementById(existingId)?.value||values[key]||''):(values[key]||'');
  if(key==='createdDate'&&!val)val=autoDate;
  if(key==='modifiedDate'&&!val)val=autoDate;
  let id=existingId||('rm_'+key),attr=existingId?'id="'+existingId+'"':'data-ready-meta="'+key+'"';
@@ -425,7 +425,7 @@ function getReadyMasterValues(root=document){let x={};readinessMasterGroups.flat
 function setProjectMaster(p,x){p.timeline=x;p.model=x.model||p.model;p.color=x.color||p.color;p.factory=x.factory||p.factory;p.season=x.season||p.season;p.td=x.td||p.td;p.pm=x.pm||p.pm;p.launch=x.plannedLaunch||p.launch;p.note=x.note||'';p.modifiedAt=x.modifiedDate||new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})}
 function openReadyMetadataEditor(id){
  let p=readinessProjects.find(x=>x.id===id);if(!p)return;
- let values={...(p.timeline||{}),model:p.model,color:p.color,factory:p.factory,season:p.season,td:p.td,pm:p.pm,plannedLaunch:p.timeline?.plannedLaunch||p.launch,note:p.note};
+ let values={...(p.timeline||{}),model:p.model,color:p.color,factory:p.factory,season:p.season,td:p.td,pm:p.pm,plannedLaunch:p.timeline?.plannedLaunch||p.launch,note:p.note,modifiedDate:new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})};
  let date=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'});
  modal('編輯 MRC 型體與時程資料',readyMasterFormMarkup(values,date),'readiness-edit:'+id);
  document.querySelector('#submitModal').textContent='儲存 MRC 資料';
@@ -434,8 +434,8 @@ const readinessBeforeMetadataRender=renderReadiness;
 renderReadiness=()=>{readinessBeforeMetadataRender();document.querySelectorAll('.readyProject').forEach((card,i)=>{let p=readinessProjects[i];if(!p)return;let b=document.createElement('button');b.className='quick readyEditMeta';b.type='button';b.textContent='編輯 MRC 資料';b.onclick=()=>openReadyMetadataEditor(p.id);let action=card.querySelector('[data-ready-detail]');if(action)action.insertAdjacentElement('beforebegin',b);else card.append(b)})};
 const submitBeforeV1=document.querySelector('#submitModal').onclick;
 document.querySelector('#submitModal').onclick=function(...args){
- let mode=modalMode,meta=mode==='readiness-new'||mode.startsWith('readiness-edit:')?getReadyMasterValues(document.querySelector('#modalContent')):null;
- if(mode.startsWith('readiness-edit:')){
+ let mode=modalMode,meta=mode==='readiness-new'||(typeof mode==='string'&&mode.startsWith('readiness-edit:'))?getReadyMasterValues(document.querySelector('#modalContent')):null;
+ if(typeof mode==='string'&&mode.startsWith('readiness-edit:')){
   let p=readinessProjects.find(x=>x.id===mode.slice('readiness-edit:'.length));if(!p)return;
   setProjectMaster(p,meta);readyPersist();
   let post=posts.find(x=>x.id===p.postId);if(post){Object.assign(post,{model:p.model,color:p.color,factory:p.factory,season:p.season,td:p.td,owner:p.pm,launch:p.launch,timeline:p.timeline});save()}
