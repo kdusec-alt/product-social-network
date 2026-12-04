@@ -578,7 +578,7 @@ function editIssuePost(id){
  document.querySelector('#submitModal').textContent='儲存並發布更新';
  const ed=document.querySelector('#socialRich');if(ed)ed.innerText=p.body||p.title||'';
  const set=(selector,value)=>{let el=document.querySelector(selector);if(el&&[...el.options||[]].some(o=>o.value===value))el.value=value};
- set('#socialOwner',p.owner);set('#socialStatus',p.status);set('#socialDepartment',p.department||'');set('#socialCategory4m',p.category4m||'');
+ set('#socialOwner',p.owner);if(p.status==='closed')document.querySelector('#socialStatus')?.insertAdjacentHTML('beforeend','<option value="closed">已關閉</option>');set('#socialStatus',p.status);set('#socialDepartment',p.department||'');set('#socialCategory4m',p.category4m||'');
  let box=document.querySelector('#assignmentFields');
  if(box)box.innerHTML=(p.assignments||[]).map(a=>'<div class="assignRow" data-assignee="'+esc(a.assignee)+'"><b>@'+esc(a.assignee)+'</b><input data-request placeholder="指定回覆內容" value="'+esc(a.request||'')+'"><input data-due type="date" aria-label="'+esc(a.assignee)+' 回覆期限" value="'+esc(a.due||'')+'"></div>').join('');
  document.querySelector('#tagPreview').textContent='編輯既有提問；儲存時更新原貼文與指定回饋，不會另發一篇。';
@@ -604,14 +604,17 @@ function publishIssueEdit(){
  save();const added=refs.filter(x=>!oldKeys.has((x.marker||'@')+':'+String(x.name||'').toLowerCase())).map(x=>entities.find(e=>e.name.toLowerCase()===x.name.toLowerCase())).filter(Boolean);if(added.length)enqueueMentions(p,added,activeUser?.name||activePersona);
  close();if(typeof tx==='function')render();toast('提問已更新並發布');return true;
 }
-const submitBeforeDraftFlow=document.querySelector('#submitModal').onclick;
-document.querySelector('#submitModal').onclick=async function(...args){
+document.querySelector('#submitModal').addEventListener('click',function(e){
  const mode=modalMode;
- if(typeof mode==='string'&&mode.startsWith('social-edit:'))return publishIssueEdit();
- const result=await submitBeforeDraftFlow.apply(this,args);
- if(draftProtected(mode)&&!document.querySelector('#modalBack')?.classList.contains('show'))removeDraft(mode);
- return result;
-};
+ if(typeof mode==='string'&&mode.startsWith('social-edit:')){
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  if(publishIssueEdit())removeDraft(mode);
+  return;
+ }
+ if(draftProtected(mode)){
+  (async()=>{for(let i=0;i<600;i++){await new Promise(r=>setTimeout(r,100));if(!document.querySelector('#modalBack')?.classList.contains('show')){removeDraft(mode);return}}})();
+ }
+},true);
 const openRichComposerBeforeVersion=richComposer;
 const openIssueComposerV101=()=>{openRichComposerBeforeVersion();document.querySelector('#submitModal').textContent='建立並發布'};
 document.querySelector('#newPost').onclick=document.querySelector('#composeButton').onclick=openIssueComposerV101;
