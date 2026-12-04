@@ -414,7 +414,7 @@ function readyFieldMarkup([key,label,type,existingId],values={},autoDate=''){
  if(key==='createdDate'&&!val)val=autoDate;
  if(key==='modifiedDate'&&!val)val=autoDate;
  let id=existingId||('rm_'+key),attr=existingId?'id="'+existingId+'"':'data-ready-meta="'+key+'"';
- return '<div class="field"><label for="'+id+'">'+label+'</label>'+(type==='textarea'?'<textarea '+attr+' rows="2" placeholder="補充說明">'+esc(val||'')+'</textarea>':'<input '+attr+' type="'+type+'" value="'+esc(val||'')+'"></div>';
+ return '<div class="field"><label for="'+id+'">'+label+'</label>'+(type==='textarea'?'<textarea '+attr+' rows="2" placeholder="補充說明">'+esc(val||'')+'</textarea>':'<input '+attr+' type="'+type+'" value="'+esc(val||'')+'">')+'</div>';
 }
 function readyMasterFormMarkup(values={},autoDate=''){
  return '<div class="readyMasterForm"><div class="readyMasterHelp">型體基本資料、CM 時程與生管上線日會一併保存於這筆 MRC 型體紀錄，可在之後重新編輯。</div>'+readinessMasterGroups.map(g=>'<section class="readyMasterGroup"><h3>'+g.title+'</h3><div class="readyMasterFields">'+g.fields.map(f=>readyFieldMarkup(f,values,autoDate)).join('')+'</div></section>').join('')+'</div>';
