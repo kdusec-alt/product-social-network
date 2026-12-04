@@ -379,7 +379,7 @@ renderVpAccountWatermark();
 </script>
 <script src="./paleo-chat.js?v=3"></script><link rel="stylesheet" href="./paleo-checklist.css?v=51"><script src="./paleo-checklist.js?v=51"></script><script src="./paleo-sync.js?v=58"></script><script src="./paleo-knowledge.js?v=3"></script><link rel="stylesheet" href="./paleo-my-work.css?v=1"><script src="./paleo-my-work.js?v=1"></script><script src="./profile.js"></script><script src="./paleo-trial.js?v=2"></script><script src="./paleo-decision.js?v=5"></script><script src="./paleo-classification.js?v=1"></script>
 <style>
-/* v1.0.0: wider work area and full model-readiness schedule */
+/* v1.0.1: wider work area and full model-readiness schedule */
 .layout:not(.modelsMode):not(.meetingMode){width:calc(100% - 32px);max-width:1800px;grid-template-columns:250px minmax(0,1fr) 310px;gap:22px}
 .layout.modelsMode{width:calc(100% - 32px);max-width:1800px;grid-template-columns:250px minmax(0,1fr);gap:22px}
 .readyMasterForm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
@@ -397,7 +397,7 @@ renderVpAccountWatermark();
 @media(max-width:700px){.layout:not(.modelsMode):not(.meetingMode),.layout.modelsMode{width:calc(100% - 16px);grid-template-columns:minmax(0,1fr);gap:10px}.layout:not(.modelsMode):not(.meetingMode) .left{display:none}.readyMasterForm{grid-template-columns:1fr}#modalBack .modal:has(.readyMasterForm){width:calc(100vw - 16px);margin:8px;max-height:96vh}}
 </style>
 <script>
-/* APP_VERSION v1.0.0 — draft-safe MRC master form */
+/* APP_VERSION v1.0.1 — draft-safe MRC master form */
 const readinessMasterGroups=[
  {title:'型體基本資料',fields:[
   ['createdDate','建檔日期','date'],['modifiedDate','修改日期','date'],['pm','PM','text','rPm'],['factory','首量產廠別','text','rFactory'],['season','開發季節','text','rSeason'],['model','型體底模','text','rModel'],['color','面版配色','text','rColor'],['td','TD CODE','text','rTd'],['cmCloseDate','預計結案日(CM)','date'],['modelName','型體名稱','text'],['developmentGroup','開發組別','text'],['plannedLaunch','預計上線日','date','rLaunch']
@@ -469,7 +469,151 @@ modalDraftObserver.observe(document.querySelector('#modalContent'),{childList:tr
 document.querySelector('#submitModal').addEventListener('click',()=>{let key='psn-modal-draft:'+modalMode;setTimeout(()=>{if(!document.querySelector('#modalBack')?.classList.contains('show'))try{sessionStorage.removeItem(key)}catch(_){}},0)},true);
 /* Version badge remains in the app's top-left brand after every render. */
 const applyBrandBeforeVersion=applyVpBrand;
-applyVpBrand=()=>{applyBrandBeforeVersion();let logo=document.querySelector('.logo');if(logo&&!logo.querySelector('.appVersion'))logo.insertAdjacentHTML('beforeend','<small class="appVersion">v1.0.0</small>')};
+applyVpBrand=()=>{applyBrandBeforeVersion();let logo=document.querySelector('.logo');if(logo&&!logo.querySelector('.appVersion'))logo.insertAdjacentHTML('beforeend','<small class="appVersion">v1.0.1</small>')};
 applyVpBrand();
+</script>
+<style>
+/* v1.0.1: safe exit prompts, resumable drafts, and owner post editing */
+#draftLeaveOverlay{position:absolute;inset:0;z-index:120;display:grid;place-items:center;padding:20px;background:rgba(20,35,52,.38);border-radius:inherit}
+#draftLeaveCard{width:min(460px,calc(100% - 28px));padding:22px;border:1px solid var(--line,#d8e2ea);border-radius:16px;background:var(--surface,#fff);color:var(--ink,#172637);box-shadow:0 18px 48px rgba(10,28,48,.24)}
+#draftLeaveCard h3{margin:0 0 8px}
+#draftLeaveCard p{margin:0 0 16px;color:var(--muted,#64768a);line-height:1.5}
+#draftLeaveCard .draftActions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+#draftLeaveCard button{border:1px solid var(--line,#d8e2ea);border-radius:9px;padding:9px 13px;background:var(--surface,#fff);color:var(--ink,#172637);cursor:pointer}
+#draftLeaveCard button.primaryDraft{background:#244d72;color:white;border-color:#244d72}
+#draftLeaveCard button.discardDraft{color:#5f6d7a}
+.draftResumeNotice{margin:0 0 12px;padding:10px 12px;border-radius:9px;background:#e9f4ff;color:#244d72;font-size:13px}
+.postEditAction{white-space:nowrap}
+body.dark #draftLeaveCard,body[data-theme=dark] #draftLeaveCard{background:#253446;color:#f3f6fa;border-color:#40546a}
+body.dark #draftLeaveCard p,body[data-theme=dark] #draftLeaveCard p{color:#c0cede}
+body.dark #draftLeaveCard button,body[data-theme=dark] #draftLeaveCard button{background:#2d4055;color:#f3f6fa;border-color:#53677d}
+@media(max-width:600px){#draftLeaveCard .draftActions{justify-content:stretch}#draftLeaveCard .draftActions button{flex:1}}
+</style>
+<script>
+/* v1.0.1 — ask before leaving unfinished MRC and issue forms */
+function draftProtected(mode){
+ return mode==='readiness-new'||mode==='new'||mode==='social-rich'||
+  (typeof mode==='string'&&(mode.startsWith('readiness-edit:')||mode.startsWith('social-edit:')));
+}
+function draftStorageKey(mode){return 'psn-modal-draft:'+mode}
+function savedDraftStorageKey(mode){return 'psn-saved-draft:'+mode}
+function draftControls(){return [...document.querySelectorAll('#modalContent input,#modalContent textarea,#modalContent select,#modalContent [contenteditable="true"]')].filter(x=>x.type!=='file'&&x.type!=='password')}
+function draftControlKey(el,index){
+ if(el.id)return 'id:'+el.id;
+ if(el.hasAttribute('data-request'))return 'request:'+(el.closest('[data-assignee]')?.dataset.assignee||'');
+ if(el.hasAttribute('data-due'))return 'due:'+(el.closest('[data-assignee]')?.dataset.assignee||'');
+ if(el.dataset.runit)return 'runit:'+el.dataset.runit;
+ if(el.dataset.rrequest)return 'rrequest:'+el.dataset.rrequest;
+ if(el.dataset.rdue)return 'rdue:'+el.dataset.rdue;
+ return 'idx:'+index;
+}
+function collectDraftState(){
+ return draftControls().map((el,i)=>({key:draftControlKey(el,i),value:el.isContentEditable?el.innerText:el.value,checked:el.type==='checkbox'||el.type==='radio'?el.checked:undefined,contenteditable:el.isContentEditable,type:el.type}));
+}
+let restoringDraftV101=false;
+saveModalDraft=()=>{
+ if(!draftProtected(modalMode)||!document.querySelector('#modalBack')?.classList.contains('show')||restoringDraftV101)return;
+ try{sessionStorage.setItem(draftStorageKey(modalMode),JSON.stringify(collectDraftState()))}catch(_){}
+};
+restoreModalDraft=()=>{
+ if(!draftProtected(modalMode))return;
+ let mode=modalMode,stored=null,isSaved=false;
+ try{stored=localStorage.getItem(savedDraftStorageKey(mode));isSaved=!!stored;if(!stored)stored=sessionStorage.getItem(draftStorageKey(mode))}catch(_){}
+ if(!stored)return;
+ let state;try{state=JSON.parse(stored)}catch(_){return}
+ restoringDraftV101=true;
+ const fields=draftControls();
+ const findField=key=>{
+  if(key.startsWith('id:'))return document.querySelector('#modalContent #'+CSS.escape(key.slice(3)));
+  if(key.startsWith('request:'))return fields.find(x=>x.hasAttribute('data-request')&&x.closest('[data-assignee]')?.dataset.assignee===key.slice(8));
+  if(key.startsWith('due:'))return fields.find(x=>x.hasAttribute('data-due')&&x.closest('[data-assignee]')?.dataset.assignee===key.slice(4));
+  if(key.startsWith('runit:'))return fields.find(x=>x.dataset.runit===key.slice(6));
+  if(key.startsWith('rrequest:'))return fields.find(x=>x.dataset.rrequest===key.slice(9));
+  if(key.startsWith('rdue:'))return fields.find(x=>x.dataset.rdue===key.slice(5));
+  if(key.startsWith('idx:'))return fields[Number(key.slice(4))];
+  return null;
+ };
+ state.forEach(v=>{let el=findField(v.key);if(!el)return;if(v.checked!==undefined)el.checked=v.checked;else if(v.contenteditable)el.innerText=v.value;else el.value=v.value});
+ if(isSaved&&!document.querySelector('#modalContent .draftResumeNotice'))document.querySelector('#modalContent')?.insertAdjacentHTML('afterbegin','<div class="draftResumeNotice">已載入先前儲存的草稿；完成後按「發布」即可送出。尚未送出的照片需重新選擇。</div>');
+ restoringDraftV101=false;
+ try{sessionStorage.setItem(draftStorageKey(mode),JSON.stringify(collectDraftState()))}catch(_){}
+};
+function removeDraft(mode){try{sessionStorage.removeItem(draftStorageKey(mode));localStorage.removeItem(savedDraftStorageKey(mode))}catch(_){}}
+function showDraftLeavePrompt(){
+ if(!draftProtected(modalMode)||document.querySelector('#draftLeaveOverlay'))return;
+ saveModalDraft();
+ let root=document.querySelector('#modalBack .modal');if(!root)return;
+ const overlay=document.createElement('div');overlay.id='draftLeaveOverlay';overlay.innerHTML='<section id="draftLeaveCard" role="alertdialog" aria-modal="true" aria-labelledby="draftLeaveTitle"><h3 id="draftLeaveTitle">離開前要先處理草稿</h3><p>要儲存目前內容，之後再繼續編輯並發布嗎？儲存草稿會保留文字與欄位；尚未送出的照片需重新選擇。</p><div class="draftActions"><button type="button" data-draft-choice="continue">繼續編輯</button><button type="button" class="discardDraft" data-draft-choice="discard">放棄草稿</button><button type="button" class="primaryDraft" data-draft-choice="save">儲存草稿並離開</button></div></section>';
+ root.appendChild(overlay);
+ overlay.addEventListener('click',e=>{
+  const choice=e.target.closest('[data-draft-choice]')?.dataset.draftChoice;if(!choice)return;
+  const mode=modalMode;
+  if(choice==='continue'){overlay.remove();return}
+  if(choice==='save'){
+   saveModalDraft();try{const raw=sessionStorage.getItem(draftStorageKey(mode));if(raw)localStorage.setItem(savedDraftStorageKey(mode),raw)}catch(_){}
+   overlay.remove();close();toast('草稿已儲存；重新開啟表單即可繼續編輯');return;
+  }
+  removeDraft(mode);overlay.remove();close();toast('草稿已放棄');
+ });
+}
+document.addEventListener('click',e=>{if(e.target?.id==='modalBack'&&draftProtected(modalMode)){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();showDraftLeavePrompt()}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&draftProtected(modalMode)&&document.querySelector('#modalBack')?.classList.contains('show')){e.preventDefault();e.stopPropagation();showDraftLeavePrompt()}},true);
+const closeBtnBeforeDraft=document.querySelector('#closeModal').onclick;
+document.querySelector('#closeModal').onclick=function(e){if(draftProtected(modalMode)){e.preventDefault();showDraftLeavePrompt();return}if(typeof closeBtnBeforeDraft==='function')return closeBtnBeforeDraft.call(this,e);close()};
+function isOwnIssuePost(p){
+ const author=String(p?.author||'').split(' · ')[0].trim();
+ return !!author&&[activeUser?.name,activePersona].filter(Boolean).includes(author);
+}
+const postHtmlBeforeEdit=postHtml;
+postHtml=p=>{
+ let html=postHtmlBeforeEdit(p);
+ if(isOwnIssuePost(p))html=html.replace('<div class="actions">','<div class="actions"><button class="quick postEditAction" type="button" data-edit-post="'+esc(p.id)+'">編輯提問</button>');
+ return html;
+};
+function editIssuePost(id){
+ const p=posts.find(x=>x.id===id);if(!p||!isOwnIssuePost(p))return toast('只能編輯自己發布的提問');
+ richComposer();
+ modalMode='social-edit:'+id;
+ document.querySelector('#modalTitle').textContent='編輯提問';
+ document.querySelector('#submitModal').textContent='儲存並發布更新';
+ const ed=document.querySelector('#socialRich');if(ed)ed.innerText=p.body||p.title||'';
+ const set=(selector,value)=>{let el=document.querySelector(selector);if(el&&[...el.options||[]].some(o=>o.value===value))el.value=value};
+ set('#socialOwner',p.owner);set('#socialStatus',p.status);set('#socialDepartment',p.department||'');set('#socialCategory4m',p.category4m||'');
+ let box=document.querySelector('#assignmentFields');
+ if(box)box.innerHTML=(p.assignments||[]).map(a=>'<div class="assignRow" data-assignee="'+esc(a.assignee)+'"><b>@'+esc(a.assignee)+'</b><input data-request placeholder="指定回覆內容" value="'+esc(a.request||'')+'"><input data-due type="date" aria-label="'+esc(a.assignee)+' 回覆期限" value="'+esc(a.due||'')+'"></div>').join('');
+ document.querySelector('#tagPreview').textContent='編輯既有提問；儲存時更新原貼文與指定回饋，不會另發一篇。';
+}
+document.addEventListener('click',e=>{let b=e.target.closest('[data-edit-post]');if(b){e.preventDefault();editIssuePost(b.dataset.editPost)}});
+function publishIssueEdit(){
+ const id=modalMode.slice('social-edit:'.length),p=posts.find(x=>x.id===id),ed=document.querySelector('#socialRich'),text=ed?.innerText.trim()||'';
+ if(!p||!text)return toast('請輸入問題內容');
+ const oldRefs=p.tagRefs||[],oldKeys=new Set(oldRefs.map(x=>(x.marker||'@')+':'+String(x.name||'').toLowerCase()));
+ const refs=[],seen=new Set();
+ for(const m of text.matchAll(/(^|[\s（(，,。;；])([#@])([\p{L}\p{N}][\p{L}\p{N}_.\/-]*)/gu)){
+  const marker=m[2],name=m[3],entity=entities.find(x=>x.name.toLowerCase()===name.toLowerCase()),key=marker+':'+name.toLowerCase();
+  if(!seen.has(key)){seen.add(key);refs.push({marker,name,category:entity?.kind||'topic'})}
+ }
+ const assignments=[...document.querySelectorAll('#assignmentFields [data-assignee]')].map(row=>{
+  const assignee=row.dataset.assignee,prior=(p.assignments||[]).find(a=>a.assignee===assignee);
+  return {assignee,request:row.querySelector('[data-request]')?.value.trim()||'',due:row.querySelector('[data-due]')?.value||'',status:prior?.status||'open',response:prior?.response||'',updated:prior?.updated||''}
+ }).filter(x=>x.request);
+ p.title=text.split('\n')[0].replace(/[@#][^\s]+/g,'').trim().slice(0,55)||'型體新問題';
+ p.body=text;p.tagRefs=refs;p.model=refs.find(x=>entities.find(e=>e.name===x.name&&e.kind==='型體'))?.name||p.model;p.color=refs.find(x=>entities.find(e=>e.name===x.name&&e.kind==='配色'))?.name||p.color;
+ p.owner=document.querySelector('#socialOwner')?.value||p.owner;p.status=document.querySelector('#socialStatus')?.value||p.status;p.department=document.querySelector('#socialDepartment')?.value||'';p.category4m=document.querySelector('#socialCategory4m')?.value||'';p.classificationMode=document.querySelector('#socialCategory4m')?.dataset.userChoice==='true'?'manual':(p.category4m?'suggested':'');p.assignments=assignments;
+ p.modifiedAt=new Date().toLocaleString('zh-TW',{timeZone:'Asia/Bangkok'});p.comments=p.comments||[];p.comments.push({name:(activeUser?.name||activePersona)+' · 編輯紀錄',text:'發布者更新了提問內容並重新發布。',time:p.modifiedAt});
+ save();const added=refs.filter(x=>!oldKeys.has((x.marker||'@')+':'+String(x.name||'').toLowerCase())).map(x=>entities.find(e=>e.name.toLowerCase()===x.name.toLowerCase())).filter(Boolean);if(added.length)enqueueMentions(p,added,activeUser?.name||activePersona);
+ close();if(typeof tx==='function')render();toast('提問已更新並發布');return true;
+}
+const submitBeforeDraftFlow=document.querySelector('#submitModal').onclick;
+document.querySelector('#submitModal').onclick=async function(...args){
+ const mode=modalMode;
+ if(typeof mode==='string'&&mode.startsWith('social-edit:'))return publishIssueEdit();
+ const result=await submitBeforeDraftFlow.apply(this,args);
+ if(draftProtected(mode)&&!document.querySelector('#modalBack')?.classList.contains('show'))removeDraft(mode);
+ return result;
+};
+const openRichComposerBeforeVersion=richComposer;
+const openIssueComposerV101=()=>{openRichComposerBeforeVersion();document.querySelector('#submitModal').textContent='建立並發布'};
+document.querySelector('#newPost').onclick=document.querySelector('#composeButton').onclick=openIssueComposerV101;
 </script></body></html>
 
