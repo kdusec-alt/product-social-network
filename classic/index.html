@@ -413,7 +413,7 @@ function readyFieldMarkup([key,label,type,existingId],values={},autoDate=''){
  let val=existingId?(document.getElementById(existingId)?.value||values[key]||''):(values[key]||'');
  if(key==='createdDate'&&!val)val=autoDate;
  if(key==='modifiedDate'&&!val)val=autoDate;
- let id=existingId||('rm_'+key),attr=existingId?'id="'+existingId+'"':'data-ready-meta="'+key+'"';
+ let id=existingId||('rm_'+key),attr=existingId?'id="'+existingId+'"':'id="'+id+'" data-ready-meta="'+key+'"';
  return '<div class="field"><label for="'+id+'">'+label+'</label>'+(type==='textarea'?'<textarea '+attr+' rows="2" placeholder="補充說明">'+esc(val||'')+'</textarea>':'<input '+attr+' type="'+type+'" value="'+esc(val||'')+'">')+'</div>';
 }
 function readyMasterFormMarkup(values={},autoDate=''){
