@@ -377,5 +377,99 @@ const vpRenderBase = render;
 render = () => { renderVpAccountWatermark(); return vpRenderBase(); };
 renderVpAccountWatermark();
 </script>
-<script src="./paleo-chat.js?v=3"></script><link rel="stylesheet" href="./paleo-checklist.css?v=51"><script src="./paleo-checklist.js?v=51"></script><script src="./paleo-sync.js?v=58"></script><script src="./paleo-knowledge.js?v=3"></script><link rel="stylesheet" href="./paleo-my-work.css?v=1"><script src="./paleo-my-work.js?v=1"></script><script src="./profile.js"></script><script src="./paleo-trial.js?v=2"></script><script src="./paleo-decision.js?v=5"></script><script src="./paleo-classification.js?v=1"></script></body></html>
+<script src="./paleo-chat.js?v=3"></script><link rel="stylesheet" href="./paleo-checklist.css?v=51"><script src="./paleo-checklist.js?v=51"></script><script src="./paleo-sync.js?v=58"></script><script src="./paleo-knowledge.js?v=3"></script><link rel="stylesheet" href="./paleo-my-work.css?v=1"><script src="./paleo-my-work.js?v=1"></script><script src="./profile.js"></script><script src="./paleo-trial.js?v=2"></script><script src="./paleo-decision.js?v=5"></script><script src="./paleo-classification.js?v=1"></script>
+<style>
+/* v1.0.0: wider work area and full model-readiness schedule */
+.layout:not(.modelsMode):not(.meetingMode){width:calc(100% - 32px);max-width:1800px;grid-template-columns:250px minmax(0,1fr) 310px;gap:22px}
+.layout.modelsMode{width:calc(100% - 32px);max-width:1800px;grid-template-columns:250px minmax(0,1fr);gap:22px}
+.readyMasterForm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.readyMasterGroup{border:1px solid var(--line,#d8e3ee);border-radius:12px;padding:14px;background:var(--surface,#fff);min-width:0}
+.readyMasterGroup h3{margin:0 0 12px;padding-bottom:9px;border-bottom:1px solid var(--line,#d8e3ee);font-size:16px}
+.readyMasterFields{display:grid;grid-template-columns:1fr;gap:9px}
+.readyMasterFields .field{margin:0}
+.readyMasterFields input,.readyMasterFields textarea{width:100%;box-sizing:border-box}
+.readyMasterHelp{grid-column:1/-1;color:var(--muted,#68798b);font-size:12px}
+#modalBack .modal:has(.readyMasterForm){width:min(1480px,calc(100vw - 36px));max-width:none;max-height:94vh;display:flex;flex-direction:column}
+#modalBack:has(.readyMasterForm) #modalContent{overflow:auto;min-height:0;padding:4px 6px 12px}
+.appVersion{font-size:11px!important;font-weight:650!important;letter-spacing:.02em;color:var(--muted,#68798b)!important;border:1px solid var(--line,#d8e3ee);border-radius:999px;padding:3px 7px;margin-left:8px;white-space:nowrap}
+.readyEditMeta{margin:10px 0}
+@media(max-width:1050px){.layout:not(.modelsMode):not(.meetingMode){grid-template-columns:220px minmax(0,1fr)}.layout:not(.modelsMode):not(.meetingMode) .right{display:none}.readyMasterForm{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.layout:not(.modelsMode):not(.meetingMode),.layout.modelsMode{width:calc(100% - 16px);grid-template-columns:minmax(0,1fr);gap:10px}.layout:not(.modelsMode):not(.meetingMode) .left{display:none}.readyMasterForm{grid-template-columns:1fr}#modalBack .modal:has(.readyMasterForm){width:calc(100vw - 16px);margin:8px;max-height:96vh}}
+</style>
+<script>
+/* APP_VERSION v1.0.0 — draft-safe MRC master form */
+const readinessMasterGroups=[
+ {title:'型體基本資料',fields:[
+  ['createdDate','建檔日期','date'],['modifiedDate','修改日期','date'],['pm','PM','text','rPm'],['factory','首量產廠別','text','rFactory'],['season','開發季節','text','rSeason'],['model','型體底模','text','rModel'],['color','面版配色','text','rColor'],['td','TD CODE','text','rTd'],['cmCloseDate','預計結案日(CM)','date'],['modelName','型體名稱','text'],['developmentGroup','開發組別','text'],['plannedLaunch','預計上線日','date','rLaunch']
+ ]},
+ {title:'CM 時程',fields:[
+  ['spaKitReceived','SPA技包收到日(CM)','date'],['rfcConfirmed','RFC確認日(CM)','date'],['customerSmallTrial','客戶大中小試作日(CM)','date'],['customerSmallConfirmed','客戶大中小確認日(CM)','date'],['customerSmallReturn','客戶大中小回圖鞋寄出日(CM)','date'],['customerFullConfirmed','客戶全套確認日(CM)','date'],['customerFullReturn','客戶全套回圖鞋寄出日(CM)','date'],['zzPfcUploaded','ZZ版PFC上傳系統日(CM)','date'],['nikeIpwCm','NIKE IPW(CM)','date'],['trialSyncConfirmed','同步試作確認日','date'],['trialSyncDate','同步試作日','date'],['ipw','IPW','date']
+ ]},
+ {title:'生管／成型時程與說明',fields:[
+  ['buyDate','BUY DATE(生管)','date'],['mbomConfirmed','MBOM確認日(生管)','date'],['chemicalLaunch','化工上線日(生管)','date'],['bottomLaunch','底加上線日(生管)','date'],['cuttingLaunch','裁管上線日(生管)','date'],['secondProcessLaunch','二加上線日(生管)','date'],['stitchingLaunch','針車上線日(生管)','date'],['formingLaunch','成型上線日CCW(生管)','date'],['frontCocLaunch','前端COC上線日(成型)','date'],['note','補充說明','textarea','rNote']
+ ]}
+];
+function readyFieldMarkup([key,label,type,existingId],values={},autoDate=''){
+ let val=existingId?document.getElementById(existingId)?.value:(values[key]||'');
+ if(key==='createdDate'&&!val)val=autoDate;
+ if(key==='modifiedDate'&&!val)val=autoDate;
+ let id=existingId||('rm_'+key),attr=existingId?'id="'+existingId+'"':'data-ready-meta="'+key+'"';
+ return '<div class="field"><label for="'+id+'">'+label+'</label>'+(type==='textarea'?'<textarea '+attr+' rows="2" placeholder="補充說明">'+esc(val||'')+'</textarea>':'<input '+attr+' type="'+type+'" value="'+esc(val||'')+'"></div>';
+}
+function readyMasterFormMarkup(values={},autoDate=''){
+ return '<div class="readyMasterForm"><div class="readyMasterHelp">型體基本資料、CM 時程與生管上線日會一併保存於這筆 MRC 型體紀錄，可在之後重新編輯。</div>'+readinessMasterGroups.map(g=>'<section class="readyMasterGroup"><h3>'+g.title+'</h3><div class="readyMasterFields">'+g.fields.map(f=>readyFieldMarkup(f,values,autoDate)).join('')+'</div></section>').join('')+'</div>';
+}
+const readyFormBeforeMaster=openReadyForm;
+openReadyForm=()=>{readyFormBeforeMaster();let box=document.querySelector('#modalContent .grid2');if(box)box.outerHTML=readyMasterFormMarkup({},new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'}));};
+function getReadyMasterValues(root=document){let x={};readinessMasterGroups.flatMap(g=>g.fields).forEach(([key,,type,existingId])=>{let el=existingId?root.getElementById?.(existingId)||root.querySelector('#'+existingId):root.querySelector('[data-ready-meta="'+key+'"]');if(el)x[key]=el.value.trim()});return x}
+function setProjectMaster(p,x){p.timeline=x;p.model=x.model||p.model;p.color=x.color||p.color;p.factory=x.factory||p.factory;p.season=x.season||p.season;p.td=x.td||p.td;p.pm=x.pm||p.pm;p.launch=x.plannedLaunch||p.launch;p.note=x.note||'';p.modifiedAt=x.modifiedDate||new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})}
+function openReadyMetadataEditor(id){
+ let p=readinessProjects.find(x=>x.id===id);if(!p)return;
+ let values={...(p.timeline||{}),model:p.model,color:p.color,factory:p.factory,season:p.season,td:p.td,pm:p.pm,plannedLaunch:p.timeline?.plannedLaunch||p.launch,note:p.note};
+ let date=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'});
+ modal('編輯 MRC 型體與時程資料',readyMasterFormMarkup(values,date),'readiness-edit:'+id);
+ document.querySelector('#submitModal').textContent='儲存 MRC 資料';
+}
+const readinessBeforeMetadataRender=renderReadiness;
+renderReadiness=()=>{readinessBeforeMetadataRender();document.querySelectorAll('.readyProject').forEach((card,i)=>{let p=readinessProjects[i];if(!p)return;let b=document.createElement('button');b.className='quick readyEditMeta';b.type='button';b.textContent='編輯 MRC 資料';b.onclick=()=>openReadyMetadataEditor(p.id);let action=card.querySelector('[data-ready-detail]');if(action)action.insertAdjacentElement('beforebegin',b);else card.append(b)})};
+const submitBeforeV1=document.querySelector('#submitModal').onclick;
+document.querySelector('#submitModal').onclick=function(...args){
+ let mode=modalMode,meta=mode==='readiness-new'||mode.startsWith('readiness-edit:')?getReadyMasterValues(document.querySelector('#modalContent')):null;
+ if(mode.startsWith('readiness-edit:')){
+  let p=readinessProjects.find(x=>x.id===mode.slice('readiness-edit:'.length));if(!p)return;
+  setProjectMaster(p,meta);readyPersist();
+  let post=posts.find(x=>x.id===p.postId);if(post){Object.assign(post,{model:p.model,color:p.color,factory:p.factory,season:p.season,td:p.td,owner:p.pm,launch:p.launch,timeline:p.timeline});save()}
+  close();render();toast('MRC 型體與時程資料已儲存');return;
+ }
+ let beforeCount=readinessProjects.length;
+ const result=submitBeforeV1.apply(this,args);
+ if(mode==='readiness-new'&&readinessProjects.length>beforeCount){
+  let p=readinessProjects[0];setProjectMaster(p,meta);readyPersist();
+  let post=posts.find(x=>x.id===p.postId);if(post){post.timeline=p.timeline;Object.assign(post,{model:p.model,color:p.color,factory:p.factory,season:p.season,td:p.td,owner:p.pm,launch:p.launch});save()}
+ }
+ return result;
+};
+/* Keep unfinished form text across accidental close, navigation or rerender. */
+function saveModalDraft(){
+ if(!modalMode||!document.querySelector('#modalBack')?.classList.contains('show'))return;
+ let fields=[...document.querySelectorAll('#modalContent input,#modalContent textarea,#modalContent select')].filter(x=>x.type!=='file'&&x.type!=='password');
+ let state=fields.map((x,i)=>({key:x.id||x.name||x.dataset.readyMeta||x.dataset.runit||x.dataset.rrequest||x.dataset.rdue||String(i),value:x.value,checked:x.type==='checkbox'||x.type==='radio'?x.checked:undefined,type:x.type}));
+ try{sessionStorage.setItem('psn-modal-draft:'+modalMode,JSON.stringify(state))}catch(_){}
+}
+function restoreModalDraft(){
+ if(!modalMode)return;let raw;try{raw=sessionStorage.getItem('psn-modal-draft:'+modalMode)}catch(_){return}
+ if(!raw)return;let state;try{state=JSON.parse(raw)}catch(_){return}
+ let fields=[...document.querySelectorAll('#modalContent input,#modalContent textarea,#modalContent select')].filter(x=>x.type!=='file'&&x.type!=='password');
+ state.forEach((v,i)=>{let el=v.key.startsWith('rm_')?document.querySelector('#modalContent [data-ready-meta="'+v.key.slice(3)+'"]'):document.querySelector('#modalContent #'+CSS.escape(v.key));if(!el)el=fields[i];if(!el)return;if(v.checked!==undefined)el.checked=v.checked;else el.value=v.value});
+}
+document.addEventListener('input',e=>{if(e.target.closest('#modalContent'))saveModalDraft()},true);
+document.addEventListener('change',e=>{if(e.target.closest('#modalContent'))saveModalDraft()},true);
+const modalDraftObserver=new MutationObserver(()=>setTimeout(restoreModalDraft,0));
+modalDraftObserver.observe(document.querySelector('#modalContent'),{childList:true,subtree:true});
+document.querySelector('#submitModal').addEventListener('click',()=>{let key='psn-modal-draft:'+modalMode;setTimeout(()=>{if(!document.querySelector('#modalBack')?.classList.contains('show'))try{sessionStorage.removeItem(key)}catch(_){}},0)},true);
+/* Version badge remains in the app's top-left brand after every render. */
+const applyBrandBeforeVersion=applyVpBrand;
+applyVpBrand=()=>{applyBrandBeforeVersion();let logo=document.querySelector('.logo');if(logo&&!logo.querySelector('.appVersion'))logo.insertAdjacentHTML('beforeend','<small class="appVersion">v1.0.0</small>')};
+applyVpBrand();
+</script></body></html>
 
