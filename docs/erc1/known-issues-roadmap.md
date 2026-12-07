@@ -8,7 +8,7 @@
 - No validated 10/50/100/300-user load profile or formal external penetration test.
 - Outlook mailbox/OAuth integration is not implemented; imported email/file flows remain client/user initiated.
 - LLM endpoint is only a compatibility adapter; no provider configured. Hostname approval is mandatory; IT must check network egress, model/data policy, retention and logging.
-- Classic MRC and some classic records are JSON object documents. Revision coverage is application-level and not a full immutable event store.
+- Classic MRC and some classic records are JSON object documents. Revision coverage is application-level and not a full immutable event store. Meeting action reminders are derived when `/api/notifications` is read and rendered in Meeting Mode; background push/email scheduling is not included.
 - Node SQLite synchronous operations and current fixed result windows may constrain multi-node/high-volume operation; measure before scaling.
 - Upload MIME is checked from request headers; server-side image decode/re-encode and malware scanning are not part of this release.
 - Automated tests run isolated fixtures. There is no proof of production browser, network, organization directory, or mailbox behavior.

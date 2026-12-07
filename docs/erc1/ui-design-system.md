@@ -15,6 +15,7 @@ Visual reference: user-provided Viva Engage and Linear examples. The intended la
 - Keyboard focus gets a visible two-pixel outline; reduced-motion preference reduces animations.
 - Existing resize handle remains, with keyboard focus styling; layout and page interactions are not recreated.
 - Dark theme selectors remain explicit; check text contrast in each view before broadening any override.
+- Meeting Mode 2.0 uses a responsive MRC-centered decision workspace with agenda, six-check summary, linked issues, action tracking, minutes and history; its theme selectors use the existing light/dark tokens and print mode hides controls.
 
 ## Validation status and boundaries
 

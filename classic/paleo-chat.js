@@ -9,6 +9,8 @@
   const text = key => (words[uiLang] || words.zh)[key] || words.zh[key] || key;
   const demoIds = new Set(['demo:tino','demo:tino1','demo:tino2','demo:tino3']);
   let current = null, people = [], selected = null, thread = [], recent = [], busy = false;
+  window.paleoMembers = people;
+  window.paleoMembers = people;
   async function api(path, options = {}) {
     const response = await fetch(path, {credentials:'same-origin', ...options, headers:{...(options.body ? {'content-type':'application/json'} : {}), ...options.headers}});
     const data = await response.json().catch(() => ({}));
@@ -89,7 +91,7 @@
   }
   async function refreshPeople() {
     if (!current) return;
-    people = await api('/api/users');
+    people = await api('/api/users'); window.paleoMembers = people;
     renderMembers();
     renderContacts();
   }

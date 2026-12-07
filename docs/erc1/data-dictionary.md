@@ -30,4 +30,4 @@ The migration SQL under `drizzle/` is authoritative. This release does not alter
 
 ## Data integrity caveats
 
-Classic MRC/post state is partly JSON object storage, not normalized SQL. It has revision snapshots for supported edits, but that does not provide cross-record SQL transactions or database-level field constraints. IT should decide whether and when to normalize it after preserving compatibility and validating a data migration on a copy.
+Classic MRC/post state is partly JSON object storage, not normalized SQL. `mrc/records/{id}.json` stores meeting agenda, notes, decision, action references, status and minutes under a canonical `projectId`; each update writes a `mrc/history/{id}/` snapshot and an audit event. Linked issue IDs refer to existing posts, and checks/images remain in the MRC project record. Published meeting decisions are projected into `/api/knowledge`; no parallel product master is created. These JSON records have no cross-record SQL transactions or database-level field constraints. IT should decide whether and when to normalize it after preserving compatibility and validating a data migration on a copy.

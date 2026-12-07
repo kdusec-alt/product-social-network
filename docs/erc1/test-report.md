@@ -10,7 +10,7 @@
 
 Commands run after update:
 
-- `npm test` — passed through all runner stages: Worker build, backend lifecycle in default and D1 adapter modes, storage, Node runtime/restart, migration, D1 compatibility, and trial readiness/mail mapping/script syntax.
+- `npm test` — passed through all runner stages: Worker build (35 assets), backend lifecycle in default and D1 adapter modes, storage, Node runtime/restart, migration, D1 compatibility, MRC meeting Ready/publish/history/permissions/knowledge/reminder checks, trial readiness/mail mapping and browser-script syntax.
 - Runtime security assertions added for absent Origin, foreign Origin, malformed JSON, standard response headers and unapproved LLM host; these passed as part of the backend test.
 
 ## Not performed / external acceptance

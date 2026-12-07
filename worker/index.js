@@ -167,14 +167,50 @@ async function handleApi(request,env,url) {
   }
   if(path==='/api/mrc-records' && method==='POST') {
     const d=await body(request),projectId=s(d.projectId,120),recordId=s(d.id,120),type=s(d.type,40);
-    if(!/^[a-zA-Z0-9_-]+$/.test(projectId)||!/^[a-zA-Z0-9_-]+$/.test(recordId)||!['change','decision','briefing'].includes(type))return err('MRC 紀錄格式不正確');
+    if(!/^[a-zA-Z0-9_-]+$/.test(projectId)||!/^[a-zA-Z0-9_-]+$/.test(recordId)||!['change','decision','briefing','meeting'].includes(type))return err('MRC 紀錄格式不正確');
     const projectObject=await env.BUCKET.get('classic/projects/'+projectId+'.json');if(!projectObject)return err('找不到 MRC 型體',404);
     const project=JSON.parse(await projectObject.text());if(project.deleted)return err('MRC 已刪除',404);
     const key='mrc/records/'+recordId+'.json',previous=await env.BUCKET.get(key);let old=null;if(previous)try{old=JSON.parse(await previous.text())}catch{}
-    if(old&&old.createdById!==user.id&&user.role!=='admin'&&user.unit!=='PM')return err('只有建立者、PM 或管理者可修改此紀錄',403);
-    const record={id:recordId,projectId,type,title:s(d.title,200),data:d.data&&typeof d.data==='object'?d.data:{},createdById:old?.createdById||user.id,createdBy:user.display_name,unit:user.unit,createdAt:old?.createdAt||now(),updatedAt:now()};
+      if(old&&old.createdById!==user.id&&user.role!=='admin'&&user.unit!=='PM'&&!(type==='meeting'&&old.unit===user.unit))return err('只有建立者、PM、同部門會議成員或管理者可修改此紀錄',403);
+    const payload=d.data&&typeof d.data==='object'?d.data:{};
+    if(type==='meeting'){
+      if(!s(payload.title,200)||!['draft','published','archived'].includes(payload.status)||!Array.isArray(payload.agenda)||payload.agenda.length>40||!Array.isArray(payload.actions)||payload.actions.length>100)return err('會議資料不完整或項目過多');
+      if(old?.data?.status==='published'&&payload.status==='draft')return err('已發布會議紀錄不可退回草稿；請新增修訂版本並保留原始發布紀錄。',409);
+      const decision=payload.decision||{},decisionStatus=s(decision.status,30);
+      if(!['pending','ready','conditional','hold'].includes(decisionStatus))return err('會議決策狀態不正確');
+      if(['conditional','hold'].includes(decisionStatus)&&!s(decision.reason,2000))return err('有條件或暫停決策必須記錄原因');
+      if(decisionStatus==='ready'){
+        const checks=project.data?.trialChecks||[],required=['sample','flow','mold','material','chemical','machine'];
+        if(required.some(checkId=>checks.find(check=>check.id===checkId)?.status!=='done'))return err('MRC 六項查核未全部完成，不可將會議決策標記為可以試做',409);
+      }
+      for(const action of payload.actions){
+        if(!s(action.id,100)||!s(action.title,300)||!s(action.unit,80)||!['low','normal','high','urgent'].includes(action.priority)||!['open','progress','done','blocked'].includes(action.status))return err('會議行動項目資料不正確');
+        if(action.status==='done'&&!s(action.evidence,2000))return err('行動項目結案必須填寫改善證據');
+        if(action.linkedPostId){
+          const linked=await env.BUCKET.get('classic/posts/'+s(action.linkedPostId,120)+'.json');if(!linked)return err('行動項目連結的原始貼文不存在',404);
+          const post=JSON.parse(await linked.text());if(post.deleted||post.data?.model!==project.data?.model||post.data?.color!==project.data?.color)return err('行動項目只能連結相同型體與配色的原始貼文');
+        }
+        if(action.assigneeId){const assignee=await env.DB.prepare('SELECT id,unit FROM users WHERE id=?').bind(s(action.assigneeId,160)).first();if(!assignee||assignee.unit!==action.unit)return err('行動負責人不存在或所屬單位不符',400)}
+        if(action.assigneeId&&user.role!=='admin'&&user.unit!=='PM'&&user.unit!==action.unit)return err('只有會議建立者、PM、管理者或行動負責部門可修改此行動',403);
+      }
+      if(payload.status==='published'&&!s(payload.minutes,12000))return err('發布會議紀錄前請先確認並完成紀錄內容');
+      if(old){
+        const historyPrefix='mrc/history/'+recordId+'/',listing=await env.BUCKET.list({prefix:historyPrefix,limit:1000});
+        const revision=(listing.objects||[]).length+1,history={...old,revision,archivedAt:now(),archivedBy:user.display_name,changeReason:s(d.changeReason,500)||'會議紀錄更新'};
+        await env.BUCKET.put(historyPrefix+String(revision).padStart(6,'0')+'.json',JSON.stringify(history),{httpMetadata:{contentType:'application/json'}});
+      }
+    }
+    const record={id:recordId,projectId,type,title:s(d.title,200),data:d.data&&typeof d.data==='object'?d.data:{},createdById:old?.createdById||user.id,createdBy:old?.createdBy||user.display_name,unit:old?.unit||user.unit,updatedById:user.id,updatedBy:user.display_name,createdAt:old?.createdAt||now(),updatedAt:now()};
     await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});
     await audit(env,user,old?'update':'create','mrc_'+type,recordId,{projectId});return json(record,old?200:201);
+  }
+  const mrcHistoryPath=path.match(/^\/api\/mrc-records\/([a-zA-Z0-9_-]+)\/history$/);
+  if(mrcHistoryPath&&method==='GET'){
+    const recordKey='mrc/records/'+mrcHistoryPath[1]+'.json',recordObject=await env.BUCKET.get(recordKey);if(!recordObject)return err('找不到 MRC 紀錄',404);
+    const record=JSON.parse(await recordObject.text());if(user.role!=='admin'&&user.unit!=='PM'&&record.createdById!==user.id&&user.unit!==record.unit)return err('沒有查看此會議紀錄的權限',403);
+    const prefix='mrc/history/'+record.id+'/',listing=await env.BUCKET.list({prefix,limit:1000}),rows=[];
+    for(const object of listing.objects||[]){const stored=await env.BUCKET.get(object.key);if(stored)try{rows.push(JSON.parse(await stored.text()))}catch{}}
+    return json(rows.sort((a,b)=>Number(a.revision)-Number(b.revision)));
   }
   if(path==='/api/mrc-ai' && method==='POST') {
     const d=await body(request),task=s(d.task,50),allowed=new Set(['extract_trial_notice','summarize_mrc_meeting','find_similar_cases','analyze_change_impact']);
@@ -537,7 +573,9 @@ async function handleApi(request,env,url) {
     for(const row of itemRows.results||[]){const product=byId.get(row.model_id);if(product)product.items.push({...row,history:historyByItem.get(row.id)||[]})}
     const unmatchedPosts=[];
     for(const row of postRows.results||[]){const product=byId.get(row.model_id),post={...row,model:product?.code||'',color:product?.color||'',comments:commentsByPost.get(row.id)||[],databasePost:true};if(product)product.posts.push(post);else unmatchedPosts.push(post)}
-    return json({products:[...byId.values()],unmatchedPosts,source:'models-posts-checklist-comments'});
+    const meetingObjects=await env.BUCKET.list({prefix:'mrc/records/',limit:1000}),meetings=[];
+    for(const object of meetingObjects.objects||[]){const stored=await env.BUCKET.get(object.key);if(!stored)continue;try{const record=JSON.parse(await stored.text());if(record.type!=='meeting'||record.data?.status!=='published')continue;const projectObject=await env.BUCKET.get(`classic/projects/${record.projectId}.json`);if(!projectObject)continue;const project=JSON.parse(await projectObject.text());meetings.push({id:record.id,projectId:record.projectId,model:project.data?.model||'',color:project.data?.color||'',title:record.data?.title||record.title,meetingType:record.data?.meetingType||'',meetingDate:record.data?.meetingDate||'',minutes:record.data?.minutes||'',decision:record.data?.decision||{},actions:(record.data?.actions||[]).map(action=>({id:action.id,title:action.title,unit:action.unit,ownerName:action.ownerName,due:action.due,status:action.status,evidence:action.evidence,linkedPostId:action.linkedPostId||''})),updatedAt:record.updatedAt})}catch{}}
+    return json({products:[...byId.values()],unmatchedPosts,meetings,source:'models-posts-checklist-comments+mrc-meetings'});
   }
   if(path==='/api/models' && method==='GET') return json((await env.DB.prepare(`SELECT m.*,u.display_name creator,(SELECT COUNT(*) FROM posts p WHERE p.model_id=m.id AND p.status!='closed') open_count,(SELECT COUNT(*) FROM checklist_items c WHERE c.model_id=m.id) check_total,(SELECT COUNT(*) FROM checklist_items c WHERE c.model_id=m.id AND c.status IN ('done','na')) check_done,(SELECT COUNT(*) FROM checklist_items c WHERE c.model_id=m.id AND c.status='issue') check_issue FROM models m JOIN users u ON m.creator_id=u.id ORDER BY m.updated_at DESC LIMIT 300`).all()).results);
   if(path==='/api/models' && method==='POST') {
@@ -630,7 +668,10 @@ async function handleApi(request,env,url) {
   if(path==='/api/notifications' && method==='GET'){
     const due=(await env.DB.prepare("SELECT a.*,p.title FROM assignments a JOIN posts p ON p.id=a.post_id WHERE a.status!='done' AND p.status!='closed' AND a.due_at < ? AND (a.assignee_id=? OR (a.assignee_id IS NULL AND a.assignee_email=?) OR (a.assignee_id IS NULL AND a.assignee_email IS NULL AND a.unit=?)) LIMIT 50").bind(now().slice(0,10),user.id,user.email,user.unit).all()).results;
     for(const a of due){const existing=await env.DB.prepare("SELECT id FROM notifications WHERE user_id=? AND post_id=? AND kind='overdue' AND substr(created_at,1,10)=?").bind(user.id,a.post_id,now().slice(0,10)).first();if(!existing)await env.DB.prepare('INSERT INTO notifications VALUES(?,?,?,?,?,?,?,NULL)').bind(id(),user.id,a.post_id,a.updated_by||a.author_id||user.id,'overdue',`已逾期：${a.request||a.title}`,now()).run()}
-    return json((await env.DB.prepare('SELECT n.*,p.title,m.code,m.color FROM notifications n JOIN posts p ON p.id=n.post_id JOIN models m ON m.id=p.model_id WHERE n.user_id=? ORDER BY n.created_at DESC LIMIT 100').bind(user.id).all()).results);
+    const notices=(await env.DB.prepare('SELECT n.*,p.title,m.code,m.color FROM notifications n JOIN posts p ON p.id=n.post_id JOIN models m ON m.id=p.model_id WHERE n.user_id=? ORDER BY n.created_at DESC LIMIT 100').bind(user.id).all()).results;
+    const listing=await env.BUCKET.list({prefix:'mrc/records/',limit:1000}),today=now().slice(0,10),soon=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+    for(const object of listing.objects||[]){const stored=await env.BUCKET.get(object.key);if(!stored)continue;try{const meeting=JSON.parse(await stored.text());if(meeting.type!=='meeting'||!['published','draft'].includes(meeting.data?.status))continue;const projectObject=await env.BUCKET.get(`classic/projects/${meeting.projectId}.json`);if(!projectObject)continue;const project=JSON.parse(await projectObject.text());for(const action of meeting.data?.actions||[]){if(action.status==='done'||(action.assigneeId&&action.assigneeId!==user.id)||(!action.assigneeId&&action.unit!==user.unit)||!action.due||action.due>soon)continue;notices.push({id:`meeting:${meeting.id}:${action.id}`,kind:action.due<today?'meeting_overdue':'meeting_due',title:action.title,code:project.data?.model||'',color:project.data?.color||'',due_at:action.due,read_at:null,meetingId:meeting.id,projectId:meeting.projectId,unit:action.unit,actor:meeting.createdBy||'',body:action.due<today?'MRC 會議行動已逾期':'MRC 會議行動即將到期'})}}catch{}}
+    return json(notices.sort((a,b)=>String(b.due_at||b.created_at||'').localeCompare(String(a.due_at||a.created_at||''))).slice(0,150));
   }
   const noticePath=path.match(/^\/api\/notifications\/([^/]+)$/);
   if(noticePath&&method==='PATCH'){await env.DB.prepare('UPDATE notifications SET read_at=? WHERE id=? AND user_id=?').bind(now(),noticePath[1],user.id).run();return json({ok:true});}
