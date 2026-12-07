@@ -1,6 +1,6 @@
 {
   "name": "product-social-network",
-  "version": "1.0.3",
+  "version": "1.1.0-rc.1",
   "private": true,
   "type": "module",
   "scripts": {
