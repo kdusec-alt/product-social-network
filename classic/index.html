@@ -618,5 +618,46 @@ document.querySelector('#submitModal').addEventListener('click',function(e){
 const openRichComposerBeforeVersion=richComposer;
 const openIssueComposerV101=()=>{openRichComposerBeforeVersion();document.querySelector('#submitModal').textContent='建立並發布'};
 document.querySelector('#newPost').onclick=document.querySelector('#composeButton').onclick=openIssueComposerV101;
-</script></body></html>
+</script>
+<script id="erc1-migration-ui">
+(()=> {
+ const panel=document.querySelector('#accountPanel');
+ if(!panel)return;
+ const launch=document.createElement('button');
+ launch.type='button'; launch.id='erc1MigrationOpen'; launch.className='ghost';
+ launch.textContent='管理員｜搬遷舊站資料';
+ launch.style.cssText='display:none;margin-top:8px;width:100%';
+ panel.appendChild(launch);
+ const modal=document.createElement('div');
+ modal.id='erc1MigrationModal'; modal.style.cssText='display:none;position:fixed;inset:0;background:#10233899;z-index:10020;align-items:center;justify-content:center;padding:20px';
+ modal.innerHTML='<section style="background:white;color:#172637;width:min(620px,100%);max-height:90vh;overflow:auto;border-radius:14px;padding:22px;box-shadow:0 15px 50px #0004"><h2 style="margin:0 0 8px">匯入舊版資料至 ERC 1 預覽</h2><p>先讀取舊站資料清單，再匯入動態、型體、知識標記、檢核模板、個人資料與附件。發生編號衝突時會保留新站資料並記錄來源快照。</p><label style="display:block;margin:12px 0 4px">舊站帳號</label><input id="erc1SourceAccount" value="tino" autocomplete="username" style="width:100%;padding:10px;border:1px solid #ccd5df;border-radius:8px"><label style="display:block;margin:12px 0 4px">舊站密碼（僅本次使用，不保存）</label><input id="erc1SourcePassword" type="password" autocomplete="current-password" style="width:100%;padding:10px;border:1px solid #ccd5df;border-radius:8px"><div style="display:flex;gap:8px;margin-top:14px"><button id="erc1MigrationPreview" class="ghost">檢視資料清單</button><button id="erc1MigrationRun" class="primary">開始匯入</button><button id="erc1MigrationClose" class="ghost">關閉</button></div><pre id="erc1MigrationStatus" style="white-space:pre-wrap;background:#f3f6f9;padding:12px;border-radius:8px;margin-top:14px;max-height:38vh;overflow:auto"></pre></section>';
+ document.body.appendChild(modal);
+ const status=modal.querySelector('#erc1MigrationStatus'), pass=modal.querySelector('#erc1SourcePassword'), account=modal.querySelector('#erc1SourceAccount');
+ const visible=()=>{launch.style.display=activeUser?'block':'none'};
+ visible(); document.querySelector('#accountButton')?.addEventListener('click',()=>setTimeout(visible,0));
+ launch.onclick=()=>{modal.style.display='flex';status.textContent='';};
+ modal.querySelector('#erc1MigrationClose').onclick=()=>modal.style.display='none';
+ const send=async payload=>{const response=await fetch('/api/migrate',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw Error(data.error||('HTTP '+response.status));return data};
+ const credentials=()=>({sourceAccount:account.value.trim(),sourcePassword:pass.value});
+ modal.querySelector('#erc1MigrationPreview').onclick=async()=>{try{status.textContent='讀取舊站清單中…';const data=await send({...credentials(),action:'preview'});status.textContent='舊站資料清單\n動態：'+data.posts+'｜留言：'+data.comments+'\n型體：'+data.projects+'｜檢核項目：'+data.checklistItems+'\n附件：'+data.images+'\n項目總數：'+data.entries.length+'\n\n確認後按「開始匯入」。';}catch(error){status.textContent='讀取失敗：'+error.message;}};
+ modal.querySelector('#erc1MigrationRun').onclick=async()=>{
+   const creds=credentials(); if(!creds.sourceAccount||!creds.sourcePassword){status.textContent='請輸入舊站帳號與密碼。';return;}
+   if(!confirm('將舊站清單中的資料匯入 ERC 1 預覽資料庫；相同編號的既有資料不會覆蓋。是否繼續？'))return;
+   status.textContent='讀取舊站資料清單中…';
+   try{
+     const plan=await send({...creds,action:'preview'}), results=[], failed=[];
+     for(let index=0;index<plan.entries.length;index++){
+       const item=plan.entries[index];
+       try{const result=await send({...creds,action:'import',kind:item.kind,id:item.id,...(item.postId?{postId:item.postId}:{})});results.push(result);if(result.status==='conflict')failed.push(item.kind+': '+item.id+'（衝突）');}
+       catch(error){failed.push(item.kind+': '+item.id+'（'+error.message+'）');}
+       if(index%5===0||index===plan.entries.length-1)status.textContent='匯入中 '+(index+1)+' / '+plan.entries.length+'\n已匯入：'+results.filter(x=>x.status==='imported').length+'｜已存在：'+results.filter(x=>x.status==='duplicate').length+'｜衝突/失敗：'+failed.length;
+     }
+     try{await send({action:'report',results:{planned:plan.entries.length,imported:results.filter(x=>x.status==='imported').length,duplicates:results.filter(x=>x.status==='duplicate').length,failed}})}catch{}
+     pass.value='';
+     status.textContent='搬遷完成\n動態 '+plan.posts+'｜型體 '+plan.projects+'｜留言 '+plan.comments+'｜附件 '+plan.images+'\n成功 '+results.filter(x=>x.status==='imported').length+'｜已存在 '+results.filter(x=>x.status==='duplicate').length+'｜衝突/失敗 '+failed.length+(failed.length?'\n\n'+failed.slice(0,30).join('\n'):'')+'\n\n請重新整理頁面，確認動態牆、型體與附件。';
+   }catch(error){pass.value='';status.textContent='搬遷未完成：'+error.message;}
+ };
+})();
+</script>
+</body></html>
 
