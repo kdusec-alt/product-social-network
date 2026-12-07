@@ -13,7 +13,7 @@ async function start(){return new Promise((resolve,reject)=>{
 })}
 async function stop(){if(!child||child.exitCode!==null)return;await new Promise(resolve=>{child.once('exit',resolve);child.kill('SIGTERM')})}
 try{
-  let origin=await start();let response=await fetch(origin+'/');assert.equal(response.status,200);assert.ok((await response.text()).includes('Product Social Network'));
+  let origin=await start();let response=await fetch(origin+'/');assert.equal(response.status,200);assert.ok((await response.text()).includes('VP Product Collaboration Network'));
   response=await fetch(origin+'/api/login',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({account:'tino',password})});assert.equal(response.status,200);const cookie=response.headers.get('set-cookie').split(';')[0];
   response=await fetch(origin+'/api/profile',{method:'PUT',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({nickname:'Local Test',avatar:''})});assert.equal(response.status,200,await response.clone().text());
   // Simultaneous reads exercise cold D1 fallback setup without nested SQLite transactions.
