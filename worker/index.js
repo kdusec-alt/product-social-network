@@ -44,6 +44,15 @@ async function userFor(request, env) {
 async function audit(env,user,action,type,entity,details={}) {
   await env.DB.prepare('INSERT INTO audit_events VALUES(?,?,?,?,?,?,?)').bind(id(),user.id,action,type,entity,JSON.stringify(details),now()).run();
 }
+async function recordClassicRevision(env,user,kind,entityId,before,after,reason) {
+  const prefix=`classic/history/${kind}/${entityId}/`;let cursor,revision=0;
+  do{const page=await env.BUCKET.list({prefix,limit:1000,...(cursor?{cursor}:{})});revision+=(page.objects||[]).length;cursor=page.truncated?page.cursor:undefined}while(cursor);
+  revision++;const editedAt=now(),key=prefix+String(revision).padStart(6,'0')+'.json';
+  const record={id:id(),kind,entityId,revision,editor:user.display_name,editorId:user.id,reason:s(reason,500)||'流程更新',editedAt,before,after};
+  await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});
+  await audit(env,user,'revision','classic_'+kind,entityId,{revision,reason:record.reason});
+  return record;
+}
 async function body(request) {
   if (Number(request.headers.get('content-length')||0)>1024*1024) throw Error('內容太大');
   return request.json();
@@ -198,11 +207,15 @@ async function handleApi(request,env,url) {
     const item=checks.find(row=>row.id===s(d.itemId,40));if(!item)return err('MRC 六項查核編號不正確',404);
     if(user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==item.unit)return err('僅 CM、負責單位或 PM 可更新此查核',403);
     if(!['pending','issue','done'].includes(d.status))return err('查核狀態不正確');
-    const note=s(d.note,3000);if(d.status==='done'&&!note&&!(item.evidence||[]).length)return err('請填寫確認紀錄或先附上查核照片');
+    const note=s(d.note,3000),reason=s(d.reason,500),previousItem=JSON.parse(JSON.stringify(item));
+    const revisingConfirmed=item.status==='done'&&(d.status!==item.status||note!==item.note);
+    if(revisingConfirmed&&!reason)return err('修改已確認的 MRC 查核必須填寫原因。');
+    if(d.status==='done'&&!note&&!(item.evidence||[]).length)return err('請填寫確認紀錄或先附上查核照片');
     Object.assign(item,{status:d.status,note,updatedAt:now(),updatedBy:user.display_name,updatedById:user.id});
     data.trialChecks=checks;data.trialChecksRevision=revision+1;project.data=data;project.updatedAt=now();
     await env.BUCKET.put(key,JSON.stringify(project),{httpMetadata:{contentType:'application/json'}});
-    await audit(env,user,'mrc_trial_check','classic_project',project.id,{itemId:item.id,status:item.status,revision:data.trialChecksRevision});return json(project);
+    if(revisingConfirmed)await recordClassicRevision(env,user,'projects',project.id,{trialChecks:[previousItem]},{trialChecks:[JSON.parse(JSON.stringify(item))]},reason);
+    await audit(env,user,'mrc_trial_check','classic_project',project.id,{itemId:item.id,status:item.status,revision:data.trialChecksRevision,...(reason?{reason}:{})});return json(project);
   }
   if(path==='/api/mrc-check-evidence'&&method==='POST'){
     const projectId=s(url.searchParams.get('project'),120),itemId=s(url.searchParams.get('item'),40),name=s(url.searchParams.get('name'),240),mime=s(url.searchParams.get('mime'),80).toLowerCase();
@@ -283,20 +296,51 @@ async function handleApi(request,env,url) {
     await audit(env,user,'trial_readiness','classic_post',record.id,{itemId:d.itemId,readinessId:d.readinessId,status:d.status,revision:trial.revision});
     return json(record);
   }
+  const classicHistoryPath=path.match(/^\/api\/classic-history\/(posts|projects)\/([a-zA-Z0-9_-]+)$/);
+  if(classicHistoryPath&&method==='GET'){
+    const [,kind,entityId]=classicHistoryPath,entity=await env.BUCKET.get(`classic/${kind}/${entityId}.json`);
+    if(!entity)return err('找不到原始紀錄',404);
+    let record;try{record=JSON.parse(await entity.text())}catch{return err('原始紀錄格式錯誤',409)}
+    if(record.deleted)return err('找不到原始紀錄',404);
+    const prefix=`classic/history/${kind}/${entityId}/`,rows=[];let cursor;
+    do{const page=await env.BUCKET.list({prefix,limit:1000,...(cursor?{cursor}:{})});for(const object of page.objects||[]){const item=await env.BUCKET.get(object.key);if(item)try{rows.push(JSON.parse(await item.text()))}catch{}}cursor=page.truncated?page.cursor:undefined}while(cursor);
+    return json(rows.sort((a,b)=>a.revision-b.revision));
+  }
   const classicPath=path.match(/^\/api\/classic-state\/(posts|projects)\/([a-zA-Z0-9_-]+)$/);
   if(classicPath && ['PUT','DELETE'].includes(method)) {
     const [,kind,entityId]=classicPath,key=`classic/${kind}/${entityId}.json`,stored=await env.BUCKET.get(key);
     let previous=null;if(stored)try{previous=JSON.parse(await stored.text())}catch{}
     if(method==='DELETE') {
-      if(kind!=='posts'||!previous)return err('找不到貼文',404);
-      if(previous.actorId!==user.id&&user.role!=='admin')return err('只有發文者或管理者可刪除',403);
-      await env.BUCKET.put(key,JSON.stringify({...previous,deleted:true,updatedAt:now()}));
-      await audit(env,user,'delete','classic_post',entityId);return json({ok:true});
+      if(kind!=='posts'||!previous||previous.deleted)return err('找不到貼文',404);
+      if(previous.actorId!==user.id&&user.role!=='admin')return err('只有發文者或管理者可撤下',403);
+      let requestData={};try{requestData=await body(request)}catch{}
+      const reason=s(requestData.reason,500)||'由舊版撤下入口執行；原始內容保留供追溯。',before=previous.data||{};
+      if(before.withdrawn)return json({ok:true,withdrawn:true});
+      const after={...before,withdrawn:true,withdrawalReason:reason,withdrawnAt:now(),withdrawnBy:user.display_name};
+      const updated={...previous,data:after,updatedAt:now()};
+      await env.BUCKET.put(key,JSON.stringify(updated),{httpMetadata:{contentType:'application/json'}});
+      await recordClassicRevision(env,user,'posts',entityId,before,after,reason);
+      await audit(env,user,'withdraw','classic_post',entityId,{reason});return json({ok:true,withdrawn:true});
     }
     const raw=await request.text();if(raw.length>9*1024*1024)return err('資料超過 9 MB',413);
     let entry;try{entry=JSON.parse(raw)}catch{return err('資料格式不正確')}
     if(!entry||entry.id!==entityId||typeof entry!=='object')return err('資料編號不一致');
     if(previous?.deleted)return err('此資料已刪除',409);
+    const changeReason=s(entry.changeReason,500);delete entry.changeReason;
+    if(previous&&kind==='posts'){
+      const contentFields=['title','body','model','color','tagRefs','department','category4m'];
+      const contentChanged=contentFields.some(field=>JSON.stringify(previous.data?.[field]??null)!==JSON.stringify(entry[field]??null));
+      if(contentChanged&&!changeReason)return err('編輯貼文必須填寫修改原因，原始內容會保留在版本歷程。');
+      if(previous.data?.withdrawn&&!entry.withdrawn&&user.role!=='admin')return err('已撤下貼文僅管理者可恢復',403);
+      if(previous.data?.withdrawn&&!entry.withdrawn&&!changeReason)return err('恢復貼文必須填寫原因');
+      if(previous.data?.withdrawn&&!entry.withdrawn){entry.restoredAt=now();entry.restoredBy=user.display_name}
+      if(!previous.data?.withdrawn&&entry.withdrawn&&!s(entry.withdrawalReason,500))return err('撤下貼文必須填寫原因');
+    }
+    if(previous&&kind==='projects'){
+      const masterFields=['model','code','color','colorway','factory','season','td','pm','trialDate','launch','note','modelId'];
+      const masterChanged=masterFields.some(field=>JSON.stringify(previous.data?.[field]??null)!==JSON.stringify(entry[field]??null));
+      if(masterChanged&&!changeReason)return err('修改 MRC 型體主檔必須填寫修改原因，原始版本會保留。');
+    }
     if(kind==='posts'&&!previous&&user.role!=='admin'&&entry.author!==user.display_name&&!String(entry.author||'').startsWith(user.display_name+' ·'))return err('只能匯入自己的貼文',403);
     if(kind==='projects'&&!previous&&user.role!=='admin'&&user.unit!=='PM')return err('只有 PM 可建立型體',403);
     if(kind==='projects' && previous && user.role!=='admin'&&user.unit!=='PM') {
@@ -336,6 +380,12 @@ async function handleApi(request,env,url) {
     }
     const record={id:entityId,data,actorId:previous?.actorId||user.id,updatedAt:now()};
     await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});
+    if(previous&&JSON.stringify(previous.data)!==JSON.stringify(data)){
+      const reason=changeReason||(data.withdrawn&&!previous.data?.withdrawn?data.withdrawalReason:'')||(kind==='projects'?'MRC 工作流程更新':'工作流程回報更新');
+      if(kind==='posts'&&data.withdrawn&&!previous.data?.withdrawn){data.withdrawnAt=now();data.withdrawnBy=user.display_name;record.data=data;await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}})}
+      await recordClassicRevision(env,user,kind,entityId,previous.data||{},data,reason);
+      if(data.withdrawn&&!previous.data?.withdrawn)await audit(env,user,'withdraw','classic_post',entityId,{reason});
+    }
     await audit(env,user,previous?'update':'create',kind==='posts'?'classic_post':'classic_project',entityId);
     return json(record);
   }

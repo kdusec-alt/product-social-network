@@ -288,11 +288,11 @@ simplifySocialCards();
 </script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./paleo-192.png">
-<link rel="stylesheet" href="./paleo.css?v=32"><link rel="stylesheet" href="./paleo-mail-preview.css?v=78">
+<link rel="stylesheet" href="./paleo.css?v=33"><link rel="stylesheet" href="./paleo-mail-preview.css?v=78">
 <script src="./paleo-msg.js?v=24"></script>
 <script src="./paleo-mail.js?v=31"></script>
-<script src="./paleo-posts.js?v=78"></script>
-<script src="./paleo.js?v=28"></script>
+<script src="./paleo-posts.js?v=79"></script>
+<script src="./paleo.js?v=29"></script>
 <script src="./paleo-workflow.js?v=26"></script>
 <link rel="stylesheet" href="./paleo-timeline.css?v=50">
 <script src="./paleo-timeline.js?v=50"></script>
@@ -377,9 +377,9 @@ const vpRenderBase = render;
 render = () => { renderVpAccountWatermark(); return vpRenderBase(); };
 renderVpAccountWatermark();
 </script>
-<script src="./paleo-chat.js?v=3"></script><link rel="stylesheet" href="./paleo-checklist.css?v=51"><script src="./paleo-checklist.js?v=51"></script><script src="./paleo-sync.js?v=58"></script><script src="./paleo-knowledge.js?v=3"></script><link rel="stylesheet" href="./paleo-my-work.css?v=1"><script src="./paleo-my-work.js?v=1"></script><script src="./profile.js"></script><script src="./paleo-trial.js?v=2"></script><script src="./paleo-decision.js?v=5"></script><script src="./paleo-classification.js?v=1"></script>
+<script src="./paleo-chat.js?v=3"></script><link rel="stylesheet" href="./paleo-checklist.css?v=51"><script src="./paleo-checklist.js?v=51"></script><script src="./paleo-sync.js?v=59"></script><script src="./paleo-knowledge.js?v=3"></script><link rel="stylesheet" href="./paleo-my-work.css?v=1"><script src="./paleo-my-work.js?v=1"></script><script src="./profile.js"></script><script src="./paleo-trial.js?v=2"></script><script src="./paleo-decision.js?v=6"></script><script src="./paleo-classification.js?v=1"></script>
 <style>
-/* v1.0.1: wider work area and full model-readiness schedule */
+/* v1.0.2: wider work area and full model-readiness schedule */
 .layout:not(.modelsMode):not(.meetingMode){width:calc(100% - 32px);max-width:1800px;grid-template-columns:250px minmax(0,1fr) 310px;gap:22px}
 .layout.modelsMode{width:calc(100% - 32px);max-width:1800px;grid-template-columns:250px minmax(0,1fr);gap:22px}
 .readyMasterForm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
@@ -397,7 +397,7 @@ renderVpAccountWatermark();
 @media(max-width:700px){.layout:not(.modelsMode):not(.meetingMode),.layout.modelsMode{width:calc(100% - 16px);grid-template-columns:minmax(0,1fr);gap:10px}.layout:not(.modelsMode):not(.meetingMode) .left{display:none}.readyMasterForm{grid-template-columns:1fr}#modalBack .modal:has(.readyMasterForm){width:calc(100vw - 16px);margin:8px;max-height:96vh}}
 </style>
 <script>
-/* APP_VERSION v1.0.1 — draft-safe MRC master form */
+/* APP_VERSION v1.0.2 — traceable edits and preserved archive */
 const readinessMasterGroups=[
  {title:'型體基本資料',fields:[
   ['createdDate','建檔日期','date'],['modifiedDate','修改日期','date'],['pm','PM','text','rPm'],['factory','首量產廠別','text','rFactory'],['season','開發季節','text','rSeason'],['model','型體底模','text','rModel'],['color','面版配色','text','rColor'],['td','TD CODE','text','rTd'],['cmCloseDate','預計結案日(CM)','date'],['modelName','型體名稱','text'],['developmentGroup','開發組別','text'],['plannedLaunch','預計上線日','date','rLaunch']
@@ -469,11 +469,11 @@ modalDraftObserver.observe(document.querySelector('#modalContent'),{childList:tr
 document.querySelector('#submitModal').addEventListener('click',()=>{let key='psn-modal-draft:'+modalMode;setTimeout(()=>{if(!document.querySelector('#modalBack')?.classList.contains('show'))try{sessionStorage.removeItem(key)}catch(_){}},0)},true);
 /* Version badge remains in the app's top-left brand after every render. */
 const applyBrandBeforeVersion=applyVpBrand;
-applyVpBrand=()=>{applyBrandBeforeVersion();let logo=document.querySelector('.logo');if(logo&&!logo.querySelector('.appVersion'))logo.insertAdjacentHTML('beforeend','<small class="appVersion">v1.0.1</small>')};
+applyVpBrand=()=>{applyBrandBeforeVersion();let logo=document.querySelector('.logo');if(logo&&!logo.querySelector('.appVersion'))logo.insertAdjacentHTML('beforeend','<small class="appVersion">v1.0.2</small>')};
 applyVpBrand();
 </script>
 <style>
-/* v1.0.1: safe exit prompts, resumable drafts, and owner post editing */
+/* v1.0.2: safe exit prompts, resumable drafts, and owner post editing */
 #draftLeaveOverlay{position:absolute;inset:0;z-index:120;display:grid;place-items:center;padding:20px;background:rgba(20,35,52,.38);border-radius:inherit}
 #draftLeaveCard{width:min(460px,calc(100% - 28px));padding:22px;border:1px solid var(--line,#d8e2ea);border-radius:16px;background:var(--surface,#fff);color:var(--ink,#172637);box-shadow:0 18px 48px rgba(10,28,48,.24)}
 #draftLeaveCard h3{margin:0 0 8px}
@@ -490,7 +490,7 @@ body.dark #draftLeaveCard button,body[data-theme=dark] #draftLeaveCard button{ba
 @media(max-width:600px){#draftLeaveCard .draftActions{justify-content:stretch}#draftLeaveCard .draftActions button{flex:1}}
 </style>
 <script>
-/* v1.0.1 — ask before leaving unfinished MRC and issue forms */
+/* v1.0.2 — ask before leaving unfinished MRC and issue forms */
 function draftProtected(mode){
  return mode==='readiness-new'||mode==='new'||mode==='social-rich'||
   (typeof mode==='string'&&(mode.startsWith('readiness-edit:')||mode.startsWith('social-edit:')));
@@ -567,16 +567,17 @@ function isOwnIssuePost(p){
 const postHtmlBeforeEdit=postHtml;
 postHtml=p=>{
  let html=postHtmlBeforeEdit(p);
- if(isOwnIssuePost(p))html=html.replace('<div class="actions">','<div class="actions"><button class="quick postEditAction" type="button" data-edit-post="'+esc(p.id)+'">編輯提問</button>');
+ if(isOwnIssuePost(p)&&!p.withdrawn)html=html.replace('<div class="actions">','<div class="actions"><button class="quick postEditAction" type="button" data-edit-post="'+esc(p.id)+'">編輯提問</button>');
  return html;
 };
 function editIssuePost(id){
- const p=posts.find(x=>x.id===id);if(!p||!isOwnIssuePost(p))return toast('只能編輯自己發布的提問');
+ const p=posts.find(x=>x.id===id);if(!p||!isOwnIssuePost(p)||p.withdrawn)return toast('只能編輯自己發布且尚未撤下的提問');
  richComposer();
  modalMode='social-edit:'+id;
  document.querySelector('#modalTitle').textContent='編輯提問';
  document.querySelector('#submitModal').textContent='儲存並發布更新';
- const ed=document.querySelector('#socialRich');if(ed)ed.innerText=p.body||p.title||'';
+ const reasonField=document.createElement('div');reasonField.className='field editReasonField';reasonField.innerHTML='<label for="editReason">修改原因（必填，系統會保留修改前後版本）</label><input id="editReason" maxlength="500" required placeholder="例如：修正型體資料／補充最新處置">';document.querySelector('#assignmentFields')?.closest('.field')?.before(reasonField);
+  const ed=document.querySelector('#socialRich');if(ed)ed.innerText=p.body||p.title||'';
  const set=(selector,value)=>{let el=document.querySelector(selector);if(el&&[...el.options||[]].some(o=>o.value===value))el.value=value};
  set('#socialOwner',p.owner);if(p.status==='closed')document.querySelector('#socialStatus')?.insertAdjacentHTML('beforeend','<option value="closed">已關閉</option>');set('#socialStatus',p.status);set('#socialDepartment',p.department||'');set('#socialCategory4m',p.category4m||'');
  let box=document.querySelector('#assignmentFields');
@@ -586,7 +587,7 @@ function editIssuePost(id){
 document.addEventListener('click',e=>{let b=e.target.closest('[data-edit-post]');if(b){e.preventDefault();editIssuePost(b.dataset.editPost)}});
 function publishIssueEdit(){
  const id=modalMode.slice('social-edit:'.length),p=posts.find(x=>x.id===id),ed=document.querySelector('#socialRich'),text=ed?.innerText.trim()||'';
- if(!p||!text)return toast('請輸入問題內容');
+ if(!p||!text)return toast('請輸入問題內容');const changeReason=document.querySelector('#editReason')?.value.trim()||'';if(!changeReason){document.querySelector('#editReason')?.focus();return toast('請填寫修改原因，系統才會保存版本歷程')}
  const oldRefs=p.tagRefs||[],oldKeys=new Set(oldRefs.map(x=>(x.marker||'@')+':'+String(x.name||'').toLowerCase()));
  const refs=[],seen=new Set();
  for(const m of text.matchAll(/(^|[\s（(，,。;；])([#@])([\p{L}\p{N}][\p{L}\p{N}_.\/-]*)/gu)){
@@ -600,7 +601,7 @@ function publishIssueEdit(){
  p.title=text.split('\n')[0].replace(/[@#][^\s]+/g,'').trim().slice(0,55)||'型體新問題';
  p.body=text;p.tagRefs=refs;p.model=refs.find(x=>entities.find(e=>e.name===x.name&&e.kind==='型體'))?.name||p.model;p.color=refs.find(x=>entities.find(e=>e.name===x.name&&e.kind==='配色'))?.name||p.color;
  p.owner=document.querySelector('#socialOwner')?.value||p.owner;p.status=document.querySelector('#socialStatus')?.value||p.status;p.department=document.querySelector('#socialDepartment')?.value||'';p.category4m=document.querySelector('#socialCategory4m')?.value||'';p.classificationMode=document.querySelector('#socialCategory4m')?.dataset.userChoice==='true'?'manual':(p.category4m?'suggested':'');p.assignments=assignments;
- p.modifiedAt=new Date().toLocaleString('zh-TW',{timeZone:'Asia/Bangkok'});p.comments=p.comments||[];p.comments.push({name:(activeUser?.name||activePersona)+' · 編輯紀錄',text:'發布者更新了提問內容並重新發布。',time:p.modifiedAt});
+ p.modifiedAt=new Date().toLocaleString('zh-TW',{timeZone:'Asia/Bangkok'});p.changeReason=changeReason;p.comments=p.comments||[];p.comments.push({name:(activeUser?.name||activePersona)+' · 編輯紀錄',text:'發布者更新了提問內容並重新發布。修改原因：'+changeReason,time:p.modifiedAt});
  save();const added=refs.filter(x=>!oldKeys.has((x.marker||'@')+':'+String(x.name||'').toLowerCase())).map(x=>entities.find(e=>e.name.toLowerCase()===x.name.toLowerCase())).filter(Boolean);if(added.length)enqueueMentions(p,added,activeUser?.name||activePersona);
  close();if(typeof tx==='function')render();toast('提問已更新並發布');return true;
 }

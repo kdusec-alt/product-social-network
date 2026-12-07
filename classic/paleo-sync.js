@@ -25,6 +25,7 @@
   window.acceptClassicProjectRecord = record => known.projects.set(record.id,JSON.stringify(record.data));
   window.persistClassicPost = async post => {
     const record = await request('/posts/'+encodeURIComponent(post.id),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(post)});
+    delete post.changeReason;
     known.posts.set(post.id,JSON.stringify(record.data));
     Object.assign(post,record.data);
     return record.data;
@@ -57,7 +58,7 @@
       try {
         const record=await request('/'+kind+'/'+encodeURIComponent(item.id),{method:'PUT',headers:{'content-type':'application/json'},body:text});
         cache.set(item.id,JSON.stringify(record.data));
-        if(kind==='posts'&&JSON.stringify(record.data)!==text)Object.assign(item,record.data);
+        if(kind==='posts'&&JSON.stringify(record.data)!==text){delete item.changeReason;Object.assign(item,record.data);}
       } catch(error) { reportSyncError(error); }
     }
     if(kind==='posts')for(const id of [...cache.keys()])if(!items.some(item=>item.id===id)){

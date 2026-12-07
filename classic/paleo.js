@@ -31,9 +31,22 @@ const vpLayout = document.querySelector('.layout'), vpSide = document.querySelec
 const vpHandle = document.createElement('div');
 vpHandle.className = 'vpResizeHandle'; vpHandle.tabIndex = 0; vpHandle.setAttribute('role', 'separator'); vpHandle.setAttribute('aria-label', '調整左側欄寬度'); vpHandle.setAttribute('aria-orientation', 'vertical');
 vpSide.appendChild(vpHandle);
-function vpSetWidth(width) { const value = Math.max(150, Math.min(360, width)); vpLayout.style.setProperty('--vp-side-width', value + 'px'); vpHandle.setAttribute('aria-valuenow', value); try { localStorage.setItem('vpSideWidth', value); } catch (_) {} }
+vpHandle.title = '拖曳調整左側欄寬度；雙擊還原';
+vpHandle.setAttribute('aria-valuemin','170'); vpHandle.setAttribute('aria-valuemax','360');
+function vpSetWidth(width) { const value = Math.max(170, Math.min(360, width)); vpLayout.style.setProperty('--vp-side-width', value + 'px'); vpHandle.setAttribute('aria-valuenow', value); try { localStorage.setItem('vpSideWidth', value); } catch (_) {} }
 try { const saved = Number(localStorage.getItem('vpSideWidth')); if (saved) vpSetWidth(saved); } catch (_) {}
-vpHandle.addEventListener('pointerdown', e => { e.preventDefault(); const start = e.clientX, width = vpSide.getBoundingClientRect().width; vpHandle.setPointerCapture(e.pointerId); const move = ev => vpSetWidth(Math.round(width + ev.clientX - start)); const end = () => { vpHandle.removeEventListener('pointermove', move); vpHandle.removeEventListener('pointerup', end); vpHandle.removeEventListener('pointercancel', end); }; vpHandle.addEventListener('pointermove', move); vpHandle.addEventListener('pointerup', end); vpHandle.addEventListener('pointercancel', end); });
+let vpDrag=null;
+vpHandle.addEventListener('pointerdown', e => {
+  if(e.button!==0)return;
+  e.preventDefault(); e.stopPropagation();
+  vpDrag={pointerId:e.pointerId,startX:e.clientX,startWidth:vpSide.getBoundingClientRect().width};
+  document.body.classList.add('vpResizing');
+  try{vpHandle.setPointerCapture(e.pointerId)}catch(_){}
+});
+const vpMove=e=>{if(!vpDrag||e.pointerId!==vpDrag.pointerId)return;e.preventDefault();vpSetWidth(Math.round(vpDrag.startWidth+e.clientX-vpDrag.startX))};
+const vpEnd=e=>{if(!vpDrag||e.pointerId!==vpDrag.pointerId)return;vpDrag=null;document.body.classList.remove('vpResizing');try{vpHandle.releasePointerCapture(e.pointerId)}catch(_){}};
+window.addEventListener('pointermove',vpMove,{passive:false});window.addEventListener('pointerup',vpEnd);window.addEventListener('pointercancel',vpEnd);
+vpHandle.addEventListener('dblclick',e=>{e.preventDefault();vpSetWidth(220)});
 vpHandle.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); vpSetWidth(Math.round(vpSide.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? -10 : 10))); } });
 $('.layout').insertAdjacentHTML('beforebegin', '<nav id="paleoMobile"><button id="paleoReady"></button><button id="paleoMail"></button><button id="paleoFollow"></button></nav>');
 $('#paleoMobile').style.display = 'none';

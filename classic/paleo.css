@@ -1,9 +1,8 @@
 body, body *, body *::before, body *::after {
-  font-family: system-ui, "Noto Sans", "Microsoft JhengHei", sans-serif !important;
-  font-size: 15px !important;
-  color: #000 !important;
+  font-family: Inter, system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif !important;
+  letter-spacing: normal !important;
 }
-body { background: #fff; }
+body { background: #fff; color:#172637; font-size:15px; line-height:1.5; }
 body :is(.mention, #paleoTracking .mention, #assignmentFields .mention) {
   color: #12366c !important;
   background: transparent !important;
@@ -382,3 +381,42 @@ body.membersView .layout { grid-template-columns:var(--vp-side-width,225px) minm
 .issueClassification{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.issueClassification span{display:inline-flex;padding:3px 8px;border-radius:12px;background:#eef4fa;color:#34536f;font-size:12px}.classificationHint{display:block;font-size:11px;margin-top:3px}body[data-theme="dark"] .issueClassification span{background:#29394b!important;color:#d7e5f5!important;border:1px solid #40536b}body[data-theme="dark"] #modalContent #socialCategory4m,body[data-theme="dark"] #modalContent #socialDepartment{background:#253242!important;color:#e0e7ef!important;border-color:#3b4a5e!important}body[data-theme="dark"] #modalContent .classificationHint{color:#a6b3c2!important}
 body[data-theme="dark"] .readyWorkspace,body[data-theme="dark"] .readyWorkspace .readyWorkspaceShell,body[data-theme="dark"] .readyWorkspace .readyGlobalSummary,body[data-theme="dark"] .readyWorkspace .readyWorkspaceBody,body[data-theme="dark"] .readyWorkspace .readyUnitPanel,body[data-theme="dark"] .readyWorkspace .readyUnitNav{background:#1c2734!important;color:#e0e7ef!important;border-color:#344355!important}body[data-theme="dark"] .readyWorkspace :is(.readyUnitNav button,.readyWorkspaceTop button,.readyUnitPanel button,.readyUnitPanel input,.readyUnitPanel select,.readyUnitPanel textarea){background:#253242!important;color:#e0e7ef!important;border-color:#3b4a5e!important}body[data-theme="dark"] .readyWorkspace :is(.readyUnitNav button.active,.readyWorkspaceTop button.active){background:#30445b!important;color:#fff!important;border-color:#6185ad!important}body[data-theme="dark"] .readyWorkspace :is(.readyUnitPanel small,.help,.permissionNote){color:#a6b3c2!important}body[data-theme="dark"] .readyWorkspace .notice{background:#24364a!important;color:#d7e5f5!important;border-color:#40536b!important}
 body[data-theme="dark"] .readyWorkspace :is(.readyGroup,.readyItem,.readyDetailSummary span,.readyPanelHead,.attachmentList,.readyHistory){background:#222f3e!important;color:#e0e7ef!important;border-color:#3b4a5e!important}body[data-theme="dark"] .readyWorkspace .readyItemHead small,body[data-theme="dark"] .readyWorkspace .readyItemMeta{color:#a6b3c2!important}
+/* v1.0.2: consistent typography, readable revision history, and reliable resizing. */
+body :is(.top,.layout,.side,.main,.right,#posts,.post,.card,.modal) { font-size:15px; }
+body :is(.side nav button,.tabs button,.actions button,.quick,.ghost,.pill) { font-size:14px; }
+body :is(h1,.pageTitle,#pageTitle) { font-size:22px; line-height:1.35; font-weight:750; }
+body :is(h2,h3,.postBody h2) { line-height:1.4; }
+.layout .side { position:sticky; }
+.vpResizeHandle { position:absolute; right:-11px; top:0; bottom:0; width:20px; cursor:col-resize; touch-action:none; user-select:none; z-index:40; pointer-events:auto; border-radius:10px; }
+.vpResizeHandle::after { content:''; position:absolute; left:8px; top:42%; height:54px; width:4px; border-left:2px solid #aebfd1; border-right:1px solid #dce5ee; border-radius:3px; background:transparent; }
+.vpResizeHandle:hover::after { border-left-color:#176bd6; border-right-color:#91b5df; }
+.vpResizeHandle:focus-visible { outline:2px solid #176bd6; outline-offset:1px; }
+body.vpResizing, body.vpResizing * { cursor:col-resize!important; user-select:none!important; }
+.postArchiveNotice { display:flex; flex-direction:column; gap:3px; padding:9px 12px; margin:4px 12px 8px; border:1px solid #d9e2ec; border-radius:9px; background:#f4f7fa; color:#475b70; font-size:13px; }
+.postArchiveNotice strong { color:#344b62; }
+.postHistoryAction { margin-left:6px; }
+.postWithdrawDialog,.postHistoryDialog { width:min(680px,calc(100vw - 28px)); max-height:84dvh; border:1px solid #d9e2ec; border-radius:16px; padding:0; color:#172637; background:#fff; box-shadow:0 22px 70px #17263733; }
+.postWithdrawDialog::backdrop,.postHistoryDialog::backdrop { background:#15233766; backdrop-filter:blur(2px); }
+.postWithdrawDialog form { padding:22px; display:grid; gap:12px; }
+.postWithdrawDialog p { margin:0; color:#52667a; }
+.postWithdrawDialog label { display:grid; gap:6px; font-weight:650; }
+.postWithdrawDialog textarea { width:100%; min-height:90px; border:1px solid #d6e1ec; border-radius:9px; padding:10px; resize:vertical; }
+.postWithdrawDialog .actions { display:flex; justify-content:flex-end; gap:8px; }
+.postHistoryDialog header { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 18px; border-bottom:1px solid #e1e7ed; position:sticky; top:0; background:#fff; }
+.postHistoryList { padding:16px 18px; overflow:auto; max-height:70dvh; }
+.postHistoryList article,.mrcHistoryList article { border:1px solid #e1e7ed; border-radius:11px; padding:13px; margin-bottom:10px; background:#fbfcfe; }
+.postHistoryList small,.mrcHistoryList small { display:block; color:#607388; margin:4px 0 10px; }
+.postHistoryList details,.mrcHistoryList details { border-top:1px solid #e7edf3; padding:7px 0; }
+.postHistoryList summary,.mrcHistoryList summary { cursor:pointer; font-weight:650; }
+.postHistoryList pre,.mrcHistoryList pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:220px; overflow:auto; padding:9px; border-radius:8px; background:#f1f4f7; font:13px/1.5 system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+.mrcHistoryList { display:grid; gap:8px; }
+.mrcHistoryList article b { display:block; }
+body[data-theme="dark"] .postArchiveNotice { background:#222f3e; border-color:#3b4a5e; color:#c3d0de; }
+body[data-theme="dark"] .postArchiveNotice strong { color:#e0e7ef; }
+body[data-theme="dark"] :is(.postWithdrawDialog,.postHistoryDialog) { background:#1c2734; color:#e0e7ef; border-color:#3b4a5e; }
+body[data-theme="dark"] .postHistoryDialog header { background:#1c2734; border-color:#344355; }
+body[data-theme="dark"] :is(.postHistoryList article,.mrcHistoryList article,.postHistoryList pre,.mrcHistoryList pre) { background:#222f3e; color:#e0e7ef; border-color:#3b4a5e; }
+body[data-theme="dark"] .postHistoryList small,body[data-theme="dark"] .mrcHistoryList small { color:#a6b3c2; }
+body[data-theme="dark"] .postWithdrawDialog p { color:#a6b3c2; }
+body[data-theme="dark"] .postWithdrawDialog textarea { background:#253242; color:#e0e7ef; border-color:#3b4a5e; }
+@media(max-width:1100px){.vpResizeHandle{display:none}}

@@ -2,7 +2,7 @@
 const tr = (zh,en,vi) => uiLang === 'en' ? en : uiLang === 'vi' ? vi : zh;
 const base = postHtml;
 function canDelete(post) {
-  return !!activeUser && !post.readinessId && !/readiness|就緒/i.test(post.source || '') &&
+  return !!activeUser && !post.withdrawn && !post.readinessId && !/readiness|就緒/i.test(post.source || '') &&
     (activeUser.unit === '管理者' || post.author === activeUser.name || post.author === activeUser.name + ' · ' + activeUser.unit);
 }
 postHtml = post => {
@@ -18,12 +18,16 @@ postHtml = post => {
       '<details class="mailCardDetails"><summary>' + tr('查看原始郵件','View source email','Xem thư gốc') +
       '</summary><div>' + esc(body) + '</div></details>');
   }
-  if (canDelete(post)) card = card.replace('</div><div class="postBody">', () =>
-    '<button type="button" class="postDelete" data-delete-post="' + esc(post.id) + '">' +
-    tr('刪除貼文','Delete post','Xóa bài viết') + '</button></div><div class="postBody">');
+  card = card.replace('</div><div class="postBody">', () =>
+    (post.withdrawn ? '<div class="postArchiveNotice"><strong>'+tr('已撤下 · 歷史保留','Withdrawn · history retained','Đã rút · lưu lịch sử')+'</strong><span>'+esc(post.withdrawalReason||'')+'</span></div>' : '') +
+    (post.withdrawn && (activeUser?.role==='admin'||activeUser?.unit==='管理者') ? '<button type="button" class="quick" data-restore-post="' + esc(post.id) + '">' + tr('管理者恢復','Restore post','Khôi phục bài viết') + '</button>' : '') +
+    (canDelete(post) ? '<button type="button" class="postDelete" data-withdraw-post="' + esc(post.id) + '">' +
+    tr('撤下貼文','Withdraw post','Rút bài viết') + '</button>' : '') +
+    '<button type="button" class="quick postHistoryAction" data-post-history="' + esc(post.id) + '">' +
+    tr('修改歷程','Revision history','Lịch sử chỉnh sửa') + '</button></div><div class="postBody">');
   return card;
 };
-$('#posts').addEventListener('click', event => {
+$('#posts').addEventListener('click', async event => {
   const trigger = event.target.closest('[data-mail-gallery]');
   if (trigger) {
     const post = posts.find(item => item.id === trigger.dataset.mailGallery);
@@ -79,20 +83,60 @@ $('#posts').addEventListener('click', event => {
     dialog.showModal();
     return;
   }
-  const button = event.target.closest('[data-delete-post]');
-  if (!button) return;
-  const index = posts.findIndex(post => post.id === button.dataset.deletePost);
-  const post = posts[index];
-  if (!post || !canDelete(post)) return;
-  if (!confirm(tr('確定刪除這則貼文與留言？此動作無法復原。','Delete this post and its comments? This cannot be undone.','Xóa bài viết và bình luận? Không thể hoàn tác.'))) return;
-  posts.splice(index, 1);
-  try { save(); } catch {
-    posts.splice(index, 0, post);
-    toast(tr('無法儲存變更','Could not save the change','Không thể lưu thay đổi'));
+  const historyButton = event.target.closest('[data-post-history]');
+  if (historyButton) {
+    const post = posts.find(item => item.id === historyButton.dataset.postHistory);
+    if (!post) return;
+    try {
+      const response = await fetch('../api/classic-history/posts/'+encodeURIComponent(post.id), {credentials:'same-origin'});
+      const rows = await response.json();
+      if (!response.ok) throw Error(rows.error || '無法讀取修改歷程');
+      const dialog = document.createElement('dialog');
+      dialog.className = 'postHistoryDialog';
+      const revisions = Array.isArray(rows) ? rows.slice().reverse() : [];
+      const fieldNames = {title:'標題',body:'內容',model:'型體',color:'配色',status:'狀態',owner:'主責',department:'部門',category4m:'分類',assignments:'指定回饋'};
+      const value = (v) => typeof v === 'string' ? v : JSON.stringify(v ?? '');
+      dialog.innerHTML = '<header><strong>'+tr('修改歷程','Revision history','Lịch sử chỉnh sửa')+' · '+esc(post.title||post.model||'')+'</strong><button type="button">'+tr('關閉','Close','Đóng')+'</button></header><div class="postHistoryList">'+
+        (revisions.length ? revisions.map(row => {
+          const changes = Object.keys(fieldNames).filter(key => JSON.stringify(row.before?.[key]??null)!==JSON.stringify(row.after?.[key]??null));
+          return '<article><b>v'+esc(row.revision)+' · '+esc(row.editor||'')+'</b><small>'+esc(row.editedAt||'')+' · '+tr('修改原因','Reason','Lý do')+'：'+esc(row.reason||'')+'</small>'+
+            (changes.length ? changes.map(key => '<details><summary>'+fieldNames[key]+'</summary><div><b>'+tr('修改前','Before','Trước')+'</b><pre>'+esc(value(row.before?.[key]))+'</pre><b>'+tr('修改後','After','Sau')+'</b><pre>'+esc(value(row.after?.[key]))+'</pre></details>').join('') : '<p>'+tr('此版本沒有可顯示的內容差異。','No visible content changes.','Không có thay đổi nội dung để hiển thị.')+'</p>')+'</article>';
+        }).join('') : '<p>'+tr('目前沒有修改紀錄。','No revisions yet.','Chưa có lịch sử chỉnh sửa.')+'</p>')+'</div>';
+      document.body.append(dialog); dialog.querySelector('header button').onclick=()=>dialog.close(); dialog.onclose=()=>dialog.remove(); dialog.showModal();
+    } catch (error) { toast(error.message); }
     return;
   }
-  render();
-  toast(tr('貼文已刪除','Post deleted','Đã xóa bài viết'));
+  const restoreButton=event.target.closest('[data-restore-post]');
+  if(restoreButton){
+    const post=posts.find(item=>item.id===restoreButton.dataset.restorePost);
+    if(!post||!(activeUser?.role==='admin'||activeUser?.unit==='管理者'))return;
+    const reason=prompt(tr('管理者恢復貼文，請填寫原因：','Administrator restore: enter a reason:','Quản trị viên khôi phục bài viết, hãy nhập lý do:'))||'';
+    if(!reason.trim())return toast(tr('請填寫恢復原因','Enter a restore reason','Vui lòng nhập lý do khôi phục'));
+    post.withdrawn=false;post.restoredAt=new Date().toISOString();post.restoredBy=activeUser.name||activePersona;post.changeReason=reason.trim();
+    try{save();render();toast(tr('貼文已恢復；撤下與歷程紀錄仍保留','Post restored; withdrawal and revision history retained','Đã khôi phục; vẫn lưu lịch sử rút và chỉnh sửa'))}catch{post.withdrawn=true;toast(tr('無法儲存變更','Could not save the change','Không thể lưu thay đổi'))}
+    return;
+  }
+  const button = event.target.closest('[data-withdraw-post]');
+  if (!button) return;
+  const post = posts.find(item => item.id === button.dataset.withdrawPost);
+  if (!post || !canDelete(post)) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'postWithdrawDialog';
+  dialog.innerHTML = '<form method="dialog"><h3>'+tr('撤下貼文','Withdraw post','Rút bài viết')+'</h3><p>'+tr('貼文會保留在公司知識紀錄中，並顯示撤下狀態與原因。','The post stays in company records with its withdrawn status and reason.','Bài viết vẫn được lưu trong hồ sơ công ty cùng trạng thái và lý do rút.')+'</p><label>'+tr('撤下原因（必填）','Reason (required)','Lý do (bắt buộc)')+'<textarea required maxlength="500" name="reason"></textarea></label><div class="actions"><button value="cancel">'+tr('取消','Cancel','Hủy')+'</button><button class="postDelete" value="withdraw">'+tr('確認撤下','Confirm withdrawal','Xác nhận rút')+'</button></div></form>';
+  document.body.append(dialog);
+  dialog.querySelector('form').addEventListener('submit', event => {
+    if (event.submitter?.value !== 'withdraw') return;
+    event.preventDefault();
+    const reason = dialog.querySelector('[name="reason"]').value.trim();
+    if (!reason) { dialog.querySelector('[name="reason"]').focus(); return; }
+    post.withdrawn = true; post.withdrawalReason = reason;
+    post.withdrawnAt = new Date().toISOString(); post.withdrawnBy = activeUser?.name || activePersona;
+    post.changeReason = tr('貼文撤下','Post withdrawal','Rút bài viết');
+    try { save(); render(); toast(tr('貼文已撤下；內容與歷程仍保留','Post withdrawn; content and history retained','Đã rút bài viết; nội dung và lịch sử vẫn được lưu')); }
+    catch { post.withdrawn = false; toast(tr('無法儲存變更','Could not save the change','Không thể lưu thay đổi')); }
+    dialog.close();
+  });
+  dialog.onclose=()=>dialog.remove(); dialog.showModal();
 });
 render();
 })();
