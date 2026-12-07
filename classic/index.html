@@ -659,5 +659,27 @@ document.querySelector('#newPost').onclick=document.querySelector('#composeButto
  };
 })();
 </script>
+
+<!-- ERC1_D1_FEED_HYDRATION -->
+<script>
+/* Restore imported ERC 1 records from D1 into the classic feed on every device. */
+(async()=>{
+  try{
+    const response=await fetch('/api/classic-state?kind=posts',{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok)return;
+    const records=await response.json();
+    if(!Array.isArray(records)||!records.length)return;
+    const imported=records.map(record=>record&&record.data).filter(post=>post&&typeof post==='object'&&post.id);
+    if(!imported.length)return;
+    const byId=new Map(imported.map(post=>[String(post.id),post]));
+    for(const post of Array.isArray(posts)?posts:[]){
+      if(post&&post.id&&!byId.has(String(post.id)))byId.set(String(post.id),post);
+    }
+    posts=[...byId.values()];
+    localStorage.setItem('mrcDemoPosts',JSON.stringify(posts));
+    render();
+  }catch(error){console.warn('ERC 1 D1 feed hydration failed',error);}
+})();
+</script>
 </body></html>
 
