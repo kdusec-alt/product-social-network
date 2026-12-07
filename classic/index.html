@@ -739,7 +739,7 @@ body{background:#F5F7FA;color:#172B4D;font-family:Inter,system-ui,-apple-system,
       readKind('projects','mrcReadinessProjects')
     ]);
     if(loadedPosts)posts=loadedPosts;
-    if(loadedProjects)readinessProjects=loadedProjects;
+    if(loadedProjects){readinessProjects=loadedProjects;window.dispatchEvent(new Event('pcnDataHydrated'));}
     if(loadedProjects&&typeof renderReadiness==='function')renderReadiness();
     render();
   }catch(error){console.warn('ERC 1 database hydration failed',error);}
@@ -784,6 +784,7 @@ body{background:#F5F7FA;color:#172B4D;font-family:Inter,system-ui,-apple-system,
   };
   updateOverview();
   window.addEventListener('classicProjectsChanged',updateOverview);
+  window.addEventListener('pcnDataHydrated',updateOverview);
   window.addEventListener('classicPostsChanged',updateOverview);
   document.querySelector('#newPost')?.replaceChildren(Object.assign(document.createElement('span'),{textContent:'＋ New Post'}));
 })();
