@@ -419,4 +419,10 @@ body[data-theme="dark"] :is(.postHistoryList article,.mrcHistoryList article,.po
 body[data-theme="dark"] .postHistoryList small,body[data-theme="dark"] .mrcHistoryList small { color:#a6b3c2; }
 body[data-theme="dark"] .postWithdrawDialog p { color:#a6b3c2; }
 body[data-theme="dark"] .postWithdrawDialog textarea { background:#253242; color:#e0e7ef; border-color:#3b4a5e; }
+/* ERC 1 tokens and keyboard states: additive layer, retaining existing layout and selectors. */
+:root { --vp-brand:#24537c; --vp-brand-strong:#1d4568; --vp-focus:#2f80d1; --vp-surface:#fff; --vp-canvas:#f3f6fa; --vp-border:#dce4ed; --vp-text:#172637; --vp-muted:#607388; --vp-radius-sm:8px; --vp-radius-md:12px; --vp-radius-lg:16px; --vp-space-1:4px; --vp-space-2:8px; --vp-space-3:12px; --vp-space-4:16px; --vp-space-6:24px; }
+body[data-theme="dark"] { --vp-brand:#8dbaf0; --vp-brand-strong:#a8ccf5; --vp-focus:#92c3ff; --vp-surface:#1c2734; --vp-canvas:#121b26; --vp-border:#3b4a5e; --vp-text:#e0e7ef; --vp-muted:#a6b3c2; }
+:where(button,input,textarea,select,[tabindex]):focus-visible { outline:2px solid var(--vp-focus); outline-offset:2px; }
+:where(button,input,textarea,select):disabled { cursor:not-allowed; opacity:.62; }
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media(max-width:1100px){.vpResizeHandle{display:none}}
