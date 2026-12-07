@@ -20,10 +20,10 @@ document.querySelector('.topRight').insertBefore(themeToggle, document.querySele
 document.querySelector('#lang')?.addEventListener('change', () => setTimeout(() => applyTheme(themeRoot.dataset.theme), 0));
 document.querySelector('#loginLang')?.addEventListener('change', () => setTimeout(() => applyTheme(themeRoot.dataset.theme), 0));
 applyVpBrand = () => {
-  document.title = 'Product Social Network';
-  $('.logo').innerHTML = paleoLogo + '<span>Product Social Network</span>';
-  $('.loginBrand').innerHTML = paleoLogo + '<span>Product Social Network</span>';
-  $('.loginCard h1').textContent = paleoLabel('登入 Product Social Network', 'Sign in to Product Social Network', 'Đăng nhập Product Social Network');
+  document.title = 'Product Collaboration Network';
+  $('.logo').innerHTML = paleoLogo + '<span>Product Collaboration Network</span>';
+  $('.loginBrand').innerHTML = paleoLogo + '<span>Product Collaboration Network</span>';
+  $('.loginCard h1').textContent = paleoLabel('登入 Product Collaboration Network', 'Sign in to Product Collaboration Network', 'Đăng nhập Product Collaboration Network');
 };
 
 $('.right').insertAdjacentHTML('beforeend', '<section class="card" id="paleoTracking"></section>');
