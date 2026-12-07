@@ -17,7 +17,7 @@ const DB={async databaseSize(){return Number(sqlite.prepare('PRAGMA page_count')
   async batch(statements){sqlite.exec('BEGIN');try{const results=[];for(const stmt of statements)results.push(stmt._all());sqlite.exec('COMMIT');return results}catch(e){sqlite.exec('ROLLBACK');throw e}}};
 if(!process.env.DEMO_PASSWORD||!process.env.DEMO_PROFILES_JSON)throw Error('Set DEMO_PASSWORD and DEMO_PROFILES_JSON in the private runtime environment before starting.');
 JSON.parse(process.env.DEMO_PROFILES_JSON);
-const env={DB,DEMO_PASSWORD:process.env.DEMO_PASSWORD,DEMO_PROFILES_JSON:process.env.DEMO_PROFILES_JSON,OWNER_EMAIL:process.env.OWNER_EMAIL||'',MRC_LLM_API_URL:process.env.MRC_LLM_API_URL||'',MRC_LLM_API_KEY:process.env.MRC_LLM_API_KEY||'',MRC_LLM_MODEL:process.env.MRC_LLM_MODEL||'',MRC_LLM_TIMEOUT_MS:process.env.MRC_LLM_TIMEOUT_MS||''};
+const env={DB,DEMO_PASSWORD:process.env.DEMO_PASSWORD,DEMO_PROFILES_JSON:process.env.DEMO_PROFILES_JSON,OWNER_EMAIL:process.env.OWNER_EMAIL||'',MRC_LLM_API_URL:process.env.MRC_LLM_API_URL||'',MRC_LLM_API_KEY:process.env.MRC_LLM_API_KEY||'',MRC_LLM_MODEL:process.env.MRC_LLM_MODEL||'',MRC_LLM_TIMEOUT_MS:process.env.MRC_LLM_TIMEOUT_MS||'',MRC_LLM_ALLOWED_HOSTS:process.env.MRC_LLM_ALLOWED_HOSTS||''};
 const server=http.createServer(async(req,res)=>{
   try{
     const host=req.headers.host||'localhost';const origin=process.env.PUBLIC_ORIGIN||`http://${host}`;
@@ -30,6 +30,6 @@ const server=http.createServer(async(req,res)=>{
   }catch(error){console.error('Request failed:',error.message);if(!res.headersSent){res.statusCode=500;res.setHeader('content-type','application/json');res.end(JSON.stringify({error:'系統暫時無法處理'}))}else res.end()}
 });
 const port=Number(process.env.PORT||3000),host=process.env.HOST||'127.0.0.1';
-server.listen(port,host,()=>console.log(`Product Social Network listening on ${host}:${server.address().port}`));
+server.listen(port,host,()=>console.log(`VP Product Collaboration Network listening on ${host}:${server.address().port}`));
 process.on('SIGTERM',()=>server.close(()=>{sqlite.close();process.exit(0)}));
 
