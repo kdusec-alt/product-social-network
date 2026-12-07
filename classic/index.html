@@ -666,11 +666,11 @@ document.querySelector('#newPost').onclick=document.querySelector('#composeButto
 :root{--ink:#172B4D;--muted:#64748B;--line:#E2E8F0;--blue:#2563EB;--soft:#F5F7FA;--surface:#FFFFFF;--red:#DC4C4C;--amber:#D99A21;--green:#14805E}
 body{background:#F5F7FA;color:#172B4D;font-family:Inter,system-ui,-apple-system,"Noto Sans TC",sans-serif}
 .top{height:72px;padding:0 28px;gap:22px;border-bottom-color:#E2E8F0;box-shadow:0 2px 8px #172b4d08}
-.logo{display:flex;align-items:center;gap:10px;min-width:270px;color:#172B4D;white-space:normal;line-height:1.2}
+.logo{display:flex;align-items:center;gap:10px;flex:none;width:275px;min-width:275px;color:#172B4D;white-space:normal;line-height:1.2}
 .logo .brandMark{width:34px;height:34px;flex:none}
 .pcnBrandText{display:grid;gap:3px}
-.pcnBrandText strong{font-size:17px;letter-spacing:-.35px}
-.pcnBrandText small{font-size:10px;font-weight:650;letter-spacing:.08em;color:#64748B}
+.pcnBrandText strong{font-size:15px;letter-spacing:-.25px;white-space:nowrap}
+.pcnBrandText small{font-size:9px;font-weight:650;letter-spacing:.05em;color:#64748B;white-space:nowrap}
 .search input{border-color:#D7E0EA;background:#F5F7FA;border-radius:10px;padding:11px 15px 11px 40px}
 .search:before{top:2px}
 .pill,.ghost{border-color:#D8E1EC;color:#334B6A}
@@ -746,7 +746,7 @@ body{background:#F5F7FA;color:#172B4D;font-family:Inter,system-ui,-apple-system,
 })();
 (()=>{
   const logo=document.querySelector('.logo');
-  const applyPcnBrand=()=>{if(logo&&!logo.querySelector('.pcnBrandText'))logo.innerHTML='<span class="brandMark" role="img" aria-label="VP"></span><span class="pcnBrandText"><strong>Product Collaboration</strong><small>VP PRODUCT COLLABORATION NETWORK · ERC 1</small></span>'};
+  const applyPcnBrand=()=>{if(logo&&!logo.querySelector('.pcnBrandText'))logo.innerHTML='<span class="brandMark" role="img" aria-label="VP"></span><span class="pcnBrandText"><strong>Product Collaboration</strong><small>VP NETWORK · ERC 1</small></span>'};
   applyPcnBrand();
   if(logo)new MutationObserver(applyPcnBrand).observe(logo,{childList:true,subtree:true});
   const main=document.querySelector('.main');
@@ -760,6 +760,7 @@ body{background:#F5F7FA;color:#172B4D;font-family:Inter,system-ui,-apple-system,
     const card=document.createElement('section');card.id='pcnMrcOverview';card.className='card pcnMrcCard';
     card.innerHTML='<div class="pcnMrcHead"><div><h3>MRC Readiness Overview</h3><small>型體就緒總覽</small></div></div><div class="pcnMrcMetric"><div><b data-mrc-total>0</b><span>型體專案</span></div><div><b data-mrc-ready>0</b><span>Ready</span></div><div><b data-mrc-pending>0</b><span>Pending</span></div><div><b data-mrc-hold>0</b><span>On Hold</span></div></div><div class="pcnMrcProgress"><i data-mrc-progress style="width:0%"></i></div><div class="pcnMrcFoot"><span data-mrc-summary>資料載入中</span><button type="button" data-mrc-open>View Details　→</button></div>';
     right.insertBefore(card,right.firstChild);
+    card.style.setProperty('display','block','important');card.style.setProperty('visibility','visible','important');
     card.querySelector('[data-mrc-open]').addEventListener('click',()=>document.querySelector('#openReadiness')?.click());
   }
   const updateOverview=()=>{
