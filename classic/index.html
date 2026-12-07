@@ -637,7 +637,7 @@ document.querySelector('#newPost').onclick=document.querySelector('#composeButto
  visible(); document.querySelector('#accountButton')?.addEventListener('click',()=>setTimeout(visible,0));
  launch.onclick=()=>{modal.style.display='flex';status.textContent='';};
  modal.querySelector('#erc1MigrationClose').onclick=()=>modal.style.display='none';
- const send=async payload=>{const response=await fetch('/api/migrate',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw Error(data.error||('HTTP '+response.status));return data};
+ const send=async payload=>{const response=await fetch('/api/migration',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw Error(data.error||('HTTP '+response.status));return data};
  const credentials=()=>({sourceAccount:account.value.trim(),sourcePassword:pass.value});
  modal.querySelector('#erc1MigrationPreview').onclick=async()=>{try{status.textContent='讀取舊站清單中…';const data=await send({...credentials(),action:'preview'});status.textContent='舊站資料清單\n動態：'+data.posts+'｜留言：'+data.comments+'\n型體：'+data.projects+'｜檢核項目：'+data.checklistItems+'\n附件：'+data.images+'\n項目總數：'+data.entries.length+'\n\n確認後按「開始匯入」。';}catch(error){status.textContent='讀取失敗：'+error.message;}};
  modal.querySelector('#erc1MigrationRun').onclick=async()=>{
