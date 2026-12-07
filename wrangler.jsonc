@@ -11,5 +11,14 @@
       "database_id": "1820720f-f1de-465e-8a22-8351fc219778",
       "migrations_dir": "drizzle"
     }
-  ]
+  ],
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "pcn-erc1-preview",
+        "database_id": "b3c3732b-671d-4246-8d70-0817d1ef05d9"
+      }
+    ]
+  }
 }
