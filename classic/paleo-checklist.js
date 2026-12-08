@@ -50,10 +50,10 @@
   function fixNav() {
     const labels = {
       feed:['▣　動態牆','▣　Feed','▣　Bảng tin'], members:['♙　成員名單','♙　Members','♙　Danh sách thành viên'],
-      mine:['◎　我的待辦','◎　My tasks','◎　Việc của tôi'], knowledge:['▤　產品問題知識庫','▤　Product knowledge base','▤　Cơ sở tri thức sản phẩm'],
-      models:['▤　型體總覽','▤　Models','▤　Tổng quan mã giày'], meeting:['▣　會議模式','▣　Meeting','▣　Cuộc họp'],
+      mine:['◎　我的待辦','◎　My Tasks','◎　Việc của tôi'], knowledge:['▤　產品問題知識庫','▤　Product Issue Knowledge Base','▤　Cơ sở tri thức sản phẩm'],
+      models:['▤　型體總覽','▤　Model Overview','▤　Tổng quan mã giày'], meeting:['▣　會議模式','▣　Meeting Mode','▣　Cuộc họp'],
       legacy:['▦　原有檢核入口','▦　Original checklist','▦　Kiểm tra cũ'],
-      'checklist-admin':['▦　MRC 檢核項目','▦　MRC checklist items','▦　Mục kiểm tra MRC']
+      'checklist-admin':['▦　MRC 檢核項目','▦　MRC Checklist','▦　Mục kiểm tra MRC']
     };
     $('#nav')?.querySelectorAll('[data-view]').forEach(button => {
       const key = button.dataset.view, label = labels[key];
