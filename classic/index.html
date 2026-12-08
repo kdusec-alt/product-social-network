@@ -423,16 +423,18 @@ function readyMasterFormMarkup(values={},autoDate='',useCurrent=false){
 const readyFormBeforeMaster=openReadyForm;
 openReadyForm=()=>{readyFormBeforeMaster();let root=document.querySelector('#modalContent'),values=getReadyMasterValues(root),box=root.querySelector('.grid2');if(box)box.outerHTML=readyMasterFormMarkup(values,new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'}),true);};
 function getReadyMasterValues(root=document){let x={};readinessMasterGroups.flatMap(g=>g.fields).forEach(([key,,type,existingId])=>{let el=existingId?root.getElementById?.(existingId)||root.querySelector('#'+existingId):root.querySelector('[data-ready-meta="'+key+'"]');if(el)x[key]=el.value.trim()});return x}
-function setProjectMaster(p,x){p.timeline=x;p.model=x.model||p.model;p.color=x.color||p.color;p.factory=x.factory||p.factory;p.season=x.season||p.season;p.td=x.td||p.td;p.pm=x.pm||p.pm;p.launch=x.plannedLaunch||p.launch;p.note=x.note||'';p.modifiedAt=x.modifiedDate||new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})}
+const readyDateAliases={build:'createdDate',spa:'spaKitReceived',rfc:'rfcConfirmed',trial:'customerSmallTrial',confirm:'customerSmallConfirmed',pfc:'zzPfcUploaded',chemical:'chemicalLaunch',forming:'formingLaunch',buy:'buyDate',mbom:'mbomConfirmed',cutting:'cuttingLaunch',second:'secondProcessLaunch',stitching:'stitchingLaunch',cqc:'frontCocLaunch'};
+function readyMasterTimeline(p){let t={...(p.timeline||{})};for(const [old,key] of Object.entries(readyDateAliases))if(!t[key]&&t[old])t[key]=t[old];return t}
+function setProjectMaster(p,x){p.timeline={...(p.timeline||{}),...x};for(const [old,key] of Object.entries(readyDateAliases))if(key in x)p.timeline[old]=x[key];p.model=x.model||p.model;p.color=x.color||p.color;p.factory=x.factory||p.factory;p.season=x.season||p.season;p.td=x.td||p.td;p.pm=x.pm||p.pm;p.launch=x.plannedLaunch||p.launch;p.note=x.note||'';p.modifiedAt=x.modifiedDate||new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})}
 function openReadyMetadataEditor(id){
  let p=readinessProjects.find(x=>x.id===id);if(!p)return;
- let values={...(p.timeline||{}),model:p.model,color:p.color,factory:p.factory,season:p.season,td:p.td,pm:p.pm,plannedLaunch:p.timeline?.plannedLaunch||p.launch,note:p.note,modifiedDate:new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})};
+ let values={...readyMasterTimeline(p),model:p.model,color:p.color,factory:p.factory,season:p.season,td:p.td,pm:p.pm,plannedLaunch:p.timeline?.plannedLaunch||p.launch,note:p.note,modifiedDate:new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})};
  let date=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'});
  modal('編輯 MRC 型體與時程資料',readyMasterFormMarkup(values,date),'readiness-edit:'+id);
  document.querySelector('#submitModal').textContent='儲存 MRC 資料';
 }
 const readinessBeforeMetadataRender=renderReadiness;
-renderReadiness=()=>{readinessBeforeMetadataRender();document.querySelectorAll('.readyProject').forEach((card,i)=>{let p=readinessProjects[i];if(!p)return;let b=document.createElement('button');b.className='quick readyEditMeta';b.type='button';b.textContent='編輯 MRC 資料';b.onclick=()=>openReadyMetadataEditor(p.id);let action=card.querySelector('[data-ready-detail]');if(action)action.insertAdjacentElement('beforebegin',b);else card.append(b)})};
+renderReadiness=()=>{readinessBeforeMetadataRender();document.querySelectorAll('.readyProject').forEach((card,i)=>{let p=readinessProjects[i];if(!p)return;let b=document.createElement('button');b.className='quick readyEditMeta';b.type='button';b.textContent='編輯 MRC 資料';b.onclick=()=>openReadyMetadataEditor(p.id);let six=document.createElement('button');six.className='primary readySixChecks';six.type='button';six.textContent=(uiLang==='en'?'Pre-trial checks':uiLang==='vi'?'Kiểm tra trước thử':'試做六項檢核')+' · '+(p.trialChecks||[]).filter(x=>x.status==='done').length+'/6';six.onclick=()=>window.openMrcProject?.(p.id);card.append(six);let action=card.querySelector('[data-ready-detail]');if(action)action.insertAdjacentElement('beforebegin',b);else card.append(b)})};
 const submitBeforeV1=document.querySelector('#submitModal').onclick;
 document.querySelector('#submitModal').onclick=function(...args){
  let mode=modalMode,meta=mode==='readiness-new'||(typeof mode==='string'&&mode.startsWith('readiness-edit:'))?getReadyMasterValues(document.querySelector('#modalContent')):null;
@@ -808,5 +810,8 @@ body{background:#F5F7FA;color:#172B4D;font-family:Inter,system-ui,-apple-system,
 </script>
 
 <style>.taskDisclosure>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;list-style:none}.taskDisclosure>summary::-webkit-details-marker{display:none}.taskDisclosure>summary span{color:var(--blue);font-weight:650}.taskDisclosure:not([open]) .taskCollapse,.taskDisclosure[open] .taskExpand{display:none}</style>
+<style>
+body{font-family:Inter,"Noto Sans TC",system-ui,-apple-system,sans-serif!important}.readyProject{padding:22px!important}.readyProjectHead{align-items:center}.readyProject .quick,.readyProject .primary{display:inline-flex;align-items:center;margin:12px 8px 0 0;min-height:40px;width:auto!important}.readyProject .readySixChecks{float:right}.readyMasterGroup{background:var(--surface,#fff);border:1px solid var(--line);border-radius:12px;padding:18px}.readyMasterGroup h3{color:var(--ink);font-size:15px}.readyMasterFields .field label{color:var(--muted);font-size:12px}.readyMasterFields input{min-height:42px}.pcnHero{padding:18px 22px}.pcnHeroMeta{display:none}.pcnStatusLegend{display:none}.pcnMrcCard{border-radius:14px!important}.taskDisclosure{border-radius:10px}.readyProjectMeta{font-size:13px}@media(max-width:760px){.readyProject .readySixChecks{float:none}.readyProject .quick,.readyProject .primary{width:100%!important;margin-right:0}}body.dark .readyMasterGroup{background:var(--surface,#172B4D)}
+</style>
 </body></html>
 

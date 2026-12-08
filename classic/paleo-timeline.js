@@ -41,13 +41,14 @@
     if(modalMode.startsWith('readiness-detail:')){const project=readinessProjects.find(p=>p.id===modalMode.slice(17));if(project){project.timeline={...(project.timeline||{}),...Object.fromEntries([...document.querySelectorAll('.readyInlineTimeline [data-timeline]')].map(input=>[input.dataset.timeline,input.value]))};project.timelineNote=document.querySelector('.readyInlineTimeline #timelineNote')?.value||project.timelineNote||'';}}
     if(modalMode==='timeline-edit'){
       const project=readinessProjects.find(p=>p.id===document.querySelector('#timelineForm')?.dataset.project);
-      if(!project)return;project.timeline=Object.fromEntries([...document.querySelectorAll('[data-timeline]')].map(input=>[input.dataset.timeline,input.value]));project.timelineNote=document.querySelector('#timelineNote')?.value.trim()||'';
+      if(!project)return;project.timeline={...(project.timeline||{}),...Object.fromEntries([...document.querySelectorAll('[data-timeline]')].map(input=>[input.dataset.timeline,input.value]))};project.timelineNote=document.querySelector('#timelineNote')?.value.trim()||'';
       readyPersist();close();render();return;
     }
     const creating=modalMode==='readiness-new';const ids=new Set(readinessProjects.map(p=>p.id));const entered=creating?Object.fromEntries([...document.querySelectorAll('[data-new-timeline]')].map(input=>[input.dataset.newTimeline,input.value])):null;
     previousSubmit();if(creating){const project=readinessProjects.find(p=>!ids.has(p.id));if(project){project.timeline=entered;readyPersist();render()}}
   };
   document.addEventListener('click',event=>{const button=event.target.closest('[data-timeline-edit]');if(!button)return;const project=readinessProjects.find(p=>p.id===button.dataset.timelineEdit);if(!project)return;
+    if(typeof openReadyMetadataEditor==='function'){openReadyMetadataEditor(project.id);return;}
     modal(tr('主時程門檻','Model timeline','Mốc tiến độ chính'),`<div id="timelineForm" data-project="${esc(project.id)}">${timelineFields(project)}</div>`,'timeline-edit')});
   document.addEventListener('click',event=>{const button=event.target.closest('[data-task]');if(!button)return;const post=posts.find(p=>p.id===button.dataset.post),project=readinessProjects.find(p=>p.postId===post?.id),unit=post?.assignments?.[Number(button.dataset.task)]?.assignee;if(!project||!unit)return;event.preventDefault();event.stopImmediatePropagation();openReadyDetail(project.id,unit)},true);
   const priorPanel=renderReadyUnitPanel;
