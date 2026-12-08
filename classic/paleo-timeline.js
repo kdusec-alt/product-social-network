@@ -29,7 +29,7 @@
     const assignment=(project.assignments||[]).find(a=>a.assignee===unit&&fmt(a.due));
     return assignment ? {date:fmt(assignment.due),source:unit+' · '+tr('指定期限','Due date','Hạn được giao'),planned:true} : {date:'',source:''};
   }
-  function values(project){return steps.map(step=>{const entered=fmt(project.timeline?.[step[0]]);return {...step,date:entered||inferred(project,step).date,source:entered?'CM':inferred(project,step).source,planned:!entered&&inferred(project,step).planned}})}
+  function values(project){return steps.map(step=>{const entered=fmt(project.timeline?.[step[0]]);return {...step,date:entered||inferred(project,step).date,source:entered?step[4]:inferred(project,step).source,planned:!entered&&inferred(project,step).planned}})}
   function timelineFields(project){return `<div class="timelineForm">${values(project).map(e=>`<label>${esc(tr(e[1],e[2],e[3]))} · ${esc(e[4])}<input type="date" data-timeline="${e[0]}" value="${esc(fmt(project.timeline?.[e[0]])||e.date)}"><small>${esc(e.source||'—')}</small></label>`).join('')}<label class="timelineNoteLabel">${tr('生管 · 派工與上線節點備註','Production planning · Dispatch and launch notes','Kế hoạch sản xuất · Ghi chú phân công và lên chuyền')}<textarea id="timelineNote" rows="3">${esc(project.timelineNote||'')}</textarea></label></div>`}
   function timeline(project){const events=values(project),known=events.filter(e=>e.date).length;return `<section class="modelTimeline"><div class="modelTimelineTitle"><b>${tr('主時程門檻','Model timeline','Mốc tiến độ chính')}</b><small>${known}/${events.length}</small><button type="button" data-timeline-edit="${esc(project.id)}">${tr('維護時程','Edit dates','Cập nhật mốc')}</button></div><div class="timelineRail">${events.map(e=>`<div class="timelineNode ${e.date?'hasDate':'missing'}"><span class="timelineDot"></span><b>${esc(tr(e[1],e[2],e[3]))}</b><time>${esc(e.date||'—')}</time><small>${esc(e.source||tr('待確認','Pending','Chờ xác nhận'))}${e.planned?' · '+tr('規劃','Planned','Kế hoạch'):''}</small></div>`).join('')}</div></section>`}
   const originalPost=postHtml;
@@ -45,7 +45,7 @@
       readyPersist();close();render();return;
     }
     const creating=modalMode==='readiness-new';const ids=new Set(readinessProjects.map(p=>p.id));const entered=creating?Object.fromEntries([...document.querySelectorAll('[data-new-timeline]')].map(input=>[input.dataset.newTimeline,input.value])):null;
-    previousSubmit();if(creating){const project=readinessProjects.find(p=>!ids.has(p.id));if(project){project.timeline=entered;readyPersist();render()}}
+    previousSubmit();if(creating){const project=readinessProjects.find(p=>!ids.has(p.id));if(project){project.timeline={...project.timeline,...entered};readyPersist();render()}}
   };
   document.addEventListener('click',event=>{const button=event.target.closest('[data-timeline-edit]');if(!button)return;const project=readinessProjects.find(p=>p.id===button.dataset.timelineEdit);if(!project)return;
     if(typeof openReadyMetadataEditor==='function'){openReadyMetadataEditor(project.id);return;}
@@ -59,6 +59,6 @@
   renderReadiness=()=>{priorReadiness();document.querySelectorAll('[data-ready-detail]').forEach(button=>{const project=readinessProjects.find(p=>p.id===button.dataset.readyDetail);if(!project)return;button.insertAdjacentHTML('beforebegin',`<button class="quick readyTimelineShortcut" type="button" data-ready-timeline="${esc(project.id)}">${tr('維護時程門檻','Edit timeline','Cập nhật tiến độ')} →</button>`)})};
   const priorRender=render;
   render=()=>{priorRender();const box=document.querySelector('#priority');if(!box)return;const projects=[...readinessProjects].reverse().slice(0,4);const notices=projects.map(p=>`<button type="button" class="mrcPriority" data-priority-ready="${esc(p.id)}"><b>${esc(p.model)} · ${esc(p.color)}</b><span>MRC ${tr('型體就緒 · 新建與維護','Readiness · New and updates','Sẵn sàng · Mới và cập nhật')}</span></button>`).join('');box.insertAdjacentHTML('afterbegin',notices)};
-  document.addEventListener('click',event=>{const ready=event.target.closest('[data-priority-ready]');if(ready){openReadyDetail(ready.dataset.priorityReady);return}const shortcut=event.target.closest('[data-ready-timeline]');if(shortcut){const project=readinessProjects.find(p=>p.id===shortcut.dataset.readyTimeline);if(project)modal(tr('主時程門檻','Model timeline','Mốc tiến độ chính'),`<div id="timelineForm" data-project="${esc(project.id)}">${timelineFields(project)}</div>`,'timeline-edit')}});
+  document.addEventListener('click',event=>{const ready=event.target.closest('[data-priority-ready]');if(ready){openReadyDetail(ready.dataset.priorityReady);return}const shortcut=event.target.closest('[data-ready-timeline]');if(shortcut){const project=readinessProjects.find(p=>p.id===shortcut.dataset.readyTimeline);if(!project)return;event.preventDefault();event.stopImmediatePropagation();if(typeof openReadyMetadataEditor==='function')openReadyMetadataEditor(project.id);else modal(tr('主時程門檻','Model timeline','Mốc tiến độ chính'),`<div id="timelineForm" data-project="${esc(project.id)}">${timelineFields(project)}</div>`,'timeline-edit')}});
   render();
 })();
