@@ -849,5 +849,12 @@ body[data-theme="dark"] button.active { color:#f2f6fb !important; }
 .meetingReportTools input[type="search"] { width:100%; max-width:520px; min-height:42px; border:1px solid #ccd9e6; border-radius:8px; padding:9px 12px; font:inherit; }
 .meetingReportTools .meetingReportActions { display:flex; gap:8px; flex-wrap:wrap; }
 body[data-theme="dark"] .meetingReportTools input[type="search"] { background:#253242; color:#e7eef8; border-color:#48617c; }
-</style></body></html>
+</style>
+<script>
+/* Keep the shared frame at the same vertical origin after page navigation. */
+document.querySelector('#nav').addEventListener('click', event => {
+  if (!event.target.closest('[data-view]')) return;
+  requestAnimationFrame(() => window.scrollTo({top: 0, left: 0, behavior: 'instant'}));
+});
+</script></body></html>
 
