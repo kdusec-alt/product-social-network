@@ -834,11 +834,12 @@ body[data-theme="dark"] :is(input,textarea)::placeholder { color:#b6c7d9 !import
 body[data-theme="dark"] #socialRich:empty::before { color:#b6c7d9 !important; opacity:1; }
 body[data-theme="dark"] :is(.composerBox,.composerTools) { background:#1c2734 !important; border-color:#52677c !important; color:#e7eef8 !important; }
 
-@media(min-width:1121px){body .layout,body.feedCompact .layout,body.membersView .layout,body .layout.modelsMode,body .layout.meetingMode{width:calc(100% - 32px);max-width:1800px;grid-template-columns:300px minmax(0,1fr) 310px;gap:22px;margin:10px auto}body .layout.modelsMode .right,body .layout.meetingMode .right{display:block}}
-@media(min-width:761px) and (max-width:1120px){body .layout,body.feedCompact .layout,body.membersView .layout,body .layout.modelsMode,body .layout.meetingMode{width:calc(100% - 32px);max-width:1800px;grid-template-columns:300px minmax(0,1fr);gap:18px;margin:10px auto}body .layout .right{display:none}}
+@media(min-width:1121px){body .layout,body.feedCompact .layout,body.membersView .layout,body .layout.modelsMode,body .layout.meetingMode{width:calc(100% - 32px);max-width:1800px;grid-template-columns:250px minmax(0,1fr) 310px !important;gap:22px;margin:10px auto}body .layout.modelsMode .right,body .layout.meetingMode .right{display:block}}
+@media(min-width:761px) and (max-width:1120px){body .layout,body.feedCompact .layout,body.membersView .layout,body .layout.modelsMode,body .layout.meetingMode{width:calc(100% - 32px);max-width:1800px;grid-template-columns:220px minmax(0,1fr) !important;gap:18px;margin:10px auto}body .layout .right{display:none}}
 @media(max-width:760px){body .layout,body.feedCompact .layout,body.membersView .layout,body .layout.modelsMode,body .layout.meetingMode{display:block;width:calc(100% - 16px);margin:10px auto}}
 
 /* Shared page geometry and existing control styles. */
+#knowledgeArea .kbIntro h2 { display:none; }
 .layout .side,.layout .main { min-width:0; }
 .layout .vpResizeHandle { display:none !important; }
 body[data-theme="dark"] .checklistUnits button.active { background:#30445b !important; color:#fff !important; border-color:#88b7ef !important; }
