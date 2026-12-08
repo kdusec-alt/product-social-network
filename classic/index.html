@@ -761,7 +761,7 @@ body{background:#F5F7FA;color:#172B4D;font-family:Inter,system-ui,-apple-system,
 })();
 (()=>{
   const logo=document.querySelector('.logo');
-  const applyPcnBrand=()=>{if(logo&&!logo.querySelector('.pcnBrandText'))logo.innerHTML='<span class="brandMark" role="img" aria-label="VP"></span><span class="pcnBrandText"><strong>Product Collaboration</strong><small>VP NETWORK · ERC 1</small></span>'};
+  const applyPcnBrand=()=>{if(logo&&!logo.querySelector('.pcnBrandText'))logo.innerHTML='<span class="brandMark" role="img" aria-label="VP"></span><span class="pcnBrandText"><strong>Product Collaboration</strong><small>產品協作平台 · VP NETWORK</small></span>'};
   applyPcnBrand();
   if(logo)new MutationObserver(applyPcnBrand).observe(logo,{childList:true,subtree:true});
   const main=document.querySelector('.main');

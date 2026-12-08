@@ -426,3 +426,13 @@ body[data-theme="dark"] { --vp-brand:#8dbaf0; --vp-brand-strong:#a8ccf5; --vp-fo
 :where(button,input,textarea,select):disabled { cursor:not-allowed; opacity:.62; }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media(max-width:1100px){.vpResizeHandle{display:none}}
+
+/* Header and dashboard contrast */
+.top .logo::after { color:#e2ecfa !important; border-color:#93aaca !important; }
+.top .pcnBrandText small { color:#d6e5f7 !important; }
+.pcnHero { display:none !important; }
+body[data-theme="dark"] .pcnMrcMetric div { background:#27384a !important; border-color:#405269 !important; }
+body[data-theme="dark"] .pcnMrcMetric b { color:#f3f7ff !important; }
+body[data-theme="dark"] .pcnMrcMetric span { color:#c6d5e7 !important; }
+body[data-theme="dark"] .search input::placeholder { color:#b6c7d9 !important; opacity:1; }
+body[data-theme="dark"] #mineCount { color:#172b4d !important; background:#e5edf8 !important; }
