@@ -57,6 +57,10 @@ assert.equal((await req('/api/classic-trial/MAIL-TRIAL','owner-id','owner@exampl
 r=await req('/api/classic-trial/MAIL-TRIAL','owner-id','owner@example.invalid','PATCH',trialUpdate);assert.equal(r.status,200);assert.equal(r.data.data.trialReadiness.revision,1);
 assert.equal((await req('/api/classic-trial/MAIL-TRIAL','owner-id','owner@example.invalid','PATCH',trialUpdate)).status,409);
 r=await req('/api/classic-state/posts/MAIL-TRIAL','owner-id','owner@example.invalid','PUT',trialPost);assert.equal(r.data.data.trialReadiness.items[0].status,'done');assert.equal(r.data.data.trialReadiness.revision,1);
+const assignedPost={id:'CLOSE-GUARD',author:'Demo User',model:'SWBT-1790',color:'IW3943-700',status:'progress',assignments:[{id:'FB-1',status:'open'}],comments:[]};
+assert.equal((await req('/api/classic-state/posts/CLOSE-GUARD','owner-id','owner@example.invalid','PUT',assignedPost)).status,200);
+assert.equal((await req('/api/classic-state/posts/CLOSE-GUARD','owner-id','owner@example.invalid','PUT',{...assignedPost,status:'closed'})).status,409,'cannot close while assigned feedback remains open');
+assert.equal((await req('/api/classic-state/posts/CLOSE-GUARD','owner-id','owner@example.invalid','PUT',{...assignedPost,status:'closed',assignments:[{id:'FB-1',status:'done'}]})).status,200,'closure allowed after assigned feedback is complete');
 const mismatch={...trialPost,id:'MAIL-NOMATCH',color:'IW3943-701'};
 r=await req('/api/classic-state/posts/MAIL-NOMATCH','owner-id','owner@example.invalid','PUT',mismatch);assert.equal(r.data.data.readinessId,null);
 assert.equal((await req('/api/classic-trial/MAIL-NOMATCH','owner-id','owner@example.invalid','PATCH',{readinessId:project.id,revision:0})).status,400);
