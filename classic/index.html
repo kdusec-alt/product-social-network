@@ -804,7 +804,7 @@ body{background:#F5F7FA;color:#172B4D;font-family:Inter,system-ui,-apple-system,
   document.querySelector('#mailReview')?.closest('.card')?.remove();
   const readyButton=document.querySelector('#openReadiness');
   if(readyButton){readyButton.className='quick';readyButton.textContent='查看紀錄／新增型體';document.querySelector('.pcnMrcFoot')?.append(readyButton)}
-  document.querySelector('.readyEntryCard')?.remove();
+  const legacyReadyCard=document.querySelector('.readyEntryCard');if(legacyReadyCard)legacyReadyCard.style.setProperty('display','none','important');
   updateOverview();
 })();
 </script>
