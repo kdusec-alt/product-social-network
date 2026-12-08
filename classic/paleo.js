@@ -51,7 +51,7 @@ vpHandle.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key =
 $('.layout').insertAdjacentHTML('beforebegin', '<nav id="paleoMobile"><button id="paleoReady"></button><button id="paleoMail"></button><button id="paleoFollow"></button></nav>');
 $('#paleoMobile').style.display = 'none';
 $('#paleoReady').onclick = () => $('#openReadiness').click();
-$('#paleoMail').onclick = () => $('#mailReview').click();
+$('#paleoMail').onclick = () => $('#paleoLocalMail').click();
 $('#paleoFollow').onclick = () => $('#paleoTracking').scrollIntoView({block:'start'});
 
 for (const [account, profile] of Object.entries(demoAccounts)) {
@@ -76,7 +76,7 @@ function paleoTracking() {
   const entries = [...new Map(notifications.filter(n => existing.has(n.postId) && isMine(n.recipient)).map(n => [n.postId, n])).values()];
   const title = paleoLabel('我的追蹤', 'Following', 'Đang theo dõi');
   $('#paleoReady').textContent = paleoLabel('型體就緒', 'Readiness', 'Sẵn sàng mẫu');
-  $('#paleoMail').textContent = $('#mailReview').textContent = paleoLabel('匯入 Outlook 郵件', 'Import Outlook mail', 'Nhập thư Outlook');
+  $('#paleoMail').textContent = $('#paleoLocalMail').textContent = paleoLabel('匯入 Outlook 郵件', 'Import Outlook mail', 'Nhập thư Outlook');
   $('#paleoMail').setAttribute('aria-label', $('#paleoMail').textContent); $('#paleoMail').title = $('#paleoMail').textContent;
   $('#paleoFollow').textContent = title;
   panel.innerHTML = '<h3>' + title + '</h3>' + (entries.length ? entries.map(n =>
