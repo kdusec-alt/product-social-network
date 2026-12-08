@@ -703,6 +703,7 @@ body{background:#F5F7FA;color:#172B4D;font-family:Inter,system-ui,-apple-system,
 .pcnStatusLegend .closed{background:#EEF2F6;color:#52647A}
 .pcnMrcCard{display:block!important;visibility:visible!important;padding:17px!important;border-top:3px solid #2563EB}
 .pcnMrcHead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.pcnFocusRail{display:grid;gap:0}.pcnFocusRail>.card{border:0!important;border-radius:0!important;box-shadow:none!important;padding:14px 0!important;margin:0!important;border-bottom:1px solid var(--line)!important}.pcnFocusRail>.card:last-child{border-bottom:0!important}.pcnFocusRail .pcnMrcCard{padding:14px!important}.pcnMrcMetric span{font-size:11px}.pcnMrcFoot{flex-wrap:wrap}.pcnMrcRisk{font-size:12px;color:#B42318;margin-top:10px}
 .pcnMrcHead h3{margin:0 0 3px!important;font-size:14px}
 .pcnMrcHead small{font-size:11px;color:#64748B}
 .pcnMrcMetric{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 11px}
@@ -752,13 +753,13 @@ body{background:#F5F7FA;color:#172B4D;font-family:Inter,system-ui,-apple-system,
   const main=document.querySelector('.main');
   if(main&&!document.querySelector('.pcnHero')){
     const hero=document.createElement('section');hero.className='pcnHero';
-    hero.innerHTML='<div><div class="eyebrow">VP PRODUCT COLLABORATION NETWORK</div><h2>產品協作工作台</h2><p>產品資訊、跨部門協作與歷史知識</p><div class="pcnStatusLegend"><span class="ready">Ready</span><span class="pending">Pending</span><span class="hold">On Hold</span><span class="closed">Closed</span></div></div><div class="pcnHeroMeta"><strong>MRC Readiness Overview</strong><span>Updated information · 產品更新資訊</span></div>';
+    hero.innerHTML='<div><div class="eyebrow">VP PRODUCT COLLABORATION NETWORK</div><h2>產品協作工作台</h2><p>產品資訊、跨部門協作與歷史知識</p><div class="pcnStatusLegend"><span class="ready">Ready</span><span class="pending">Pending</span><span class="hold">On Hold</span><span class="closed">Closed</span></div></div><div class="pcnHeroMeta"><strong>Product updates</strong><span>Updated information · 產品更新資訊</span></div>';
     main.insertBefore(hero,main.firstChild);
   }
   const right=document.querySelector('.right');
   if(right&&!document.querySelector('#pcnMrcOverview')){
     const card=document.createElement('section');card.id='pcnMrcOverview';card.className='card pcnMrcCard';
-    card.innerHTML='<div class="pcnMrcHead"><div><h3>MRC Readiness Overview</h3><small>型體就緒總覽</small></div></div><div class="pcnMrcMetric"><div><b data-mrc-total>0</b><span>型體專案</span></div><div><b data-mrc-ready>0</b><span>Ready</span></div><div><b data-mrc-pending>0</b><span>Pending</span></div><div><b data-mrc-hold>0</b><span>On Hold</span></div></div><div class="pcnMrcProgress"><i data-mrc-progress style="width:0%"></i></div><div class="pcnMrcFoot"><span data-mrc-summary>資料載入中</span><button type="button" data-mrc-open>View Details　→</button></div>';
+    card.innerHTML='<div class="pcnMrcHead"><div><h3 data-mrc-title>MRC Readiness</h3><small data-mrc-subtitle>VP 型體就緒總覽</small></div></div><div class="pcnMrcMetric"><div><b data-mrc-total>0</b><span data-mrc-label="total">型體專案</span></div><div><b data-mrc-ready>0</b><span data-mrc-label="ready">Ready</span></div><div><b data-mrc-pending>0</b><span data-mrc-label="pending">Pending</span></div><div><b data-mrc-hold>0</b><span data-mrc-label="hold">On Hold</span></div><div><b data-mrc-risk>0</b><span data-mrc-label="risk">Launch Risk</span></div><div><b data-mrc-checklist>0%</b><span data-mrc-label="checklist">Checklist Completion</span></div></div><div class="pcnMrcProgress"><i data-mrc-progress style="width:0%"></i></div><div class="pcnMrcFoot"><span data-mrc-summary>資料載入中</span><button type="button" data-mrc-open>MRC Details →</button></div>';
     right.insertBefore(card,right.firstChild);
     card.style.setProperty('display','block','important');card.style.setProperty('visibility','visible','important');
     card.querySelector('[data-mrc-open]').addEventListener('click',()=>document.querySelector('#openReadiness')?.click());
@@ -769,12 +770,13 @@ body{background:#F5F7FA;color:#172B4D;font-family:Inter,system-ui,-apple-system,
     let ready=0,pending=0,hold=0,closed=0,done=0,totalItems=0;
     for(const p of projects){
       const items=Array.isArray(p.items)?p.items:[];
+      const checks=Array.isArray(p.trialChecks)?p.trialChecks:[];
       const completed=items.filter(x=>x.status==='done'||x.status==='na').length;
-      const issues=items.filter(x=>x.status==='issue').length;
+      const issues=items.filter(x=>x.status==='issue').length||checks.some(x=>['issue','blocked','hold'].includes(x.status));
       done+=completed;totalItems+=items.length;
       if(p.status==='closed'||p.closedAt)closed++;
       else if(issues)hold++;
-      else if(items.length&&completed===items.length)ready++;
+      else if(['sample','flow','mold','material','chemical','machine'].every(id=>checks.some(x=>x.id===id&&x.status==='done')))ready++;
       else pending++;
     }
     card.querySelector('[data-mrc-total]').textContent=projects.length;
@@ -782,14 +784,26 @@ body{background:#F5F7FA;color:#172B4D;font-family:Inter,system-ui,-apple-system,
     card.querySelector('[data-mrc-pending]').textContent=pending;
     card.querySelector('[data-mrc-hold]').textContent=hold;
     const pct=totalItems?Math.round(done/totalItems*100):0;
+    card.querySelector('[data-mrc-checklist]').textContent=pct+'%';
+    card.querySelector('[data-mrc-risk]').textContent=posts.filter(p=>p.status==='block'&&!p.withdrawn).length;
     card.querySelector('[data-mrc-progress]').style.width=pct+'%';
-    card.querySelector('[data-mrc-summary]').textContent=projects.length?(closed+' Closed · '+pct+'% checklist complete'):'尚無型體就緒資料';
+    card.querySelector('[data-mrc-summary]').textContent=projects.length?(closed+' Closed'):'尚無型體就緒資料';
+    const labels=uiLang==='en'?['MRC Readiness','Model readiness overview','Model projects','Ready','Pending','On Hold','Launch Risk','Checklist Completion','View Details →']:uiLang==='vi'?['MRC Readiness','Tổng quan mức độ sẵn sàng','Mã giày','Ready','Pending','On Hold','Rủi ro lên chuyền','Hoàn tất checklist','Xem chi tiết →']:['MRC 就緒狀態','VP 型體就緒總覽','型體專案','Ready','Pending','On Hold','上線風險','檢核完成率','查看詳情 →'];
+    card.querySelector('[data-mrc-title]').textContent=labels[0];card.querySelector('[data-mrc-subtitle]').textContent=labels[1];
+    card.querySelectorAll('[data-mrc-label]').forEach(el=>el.textContent=labels[{total:2,ready:3,pending:4,hold:5,risk:6,checklist:7}[el.dataset.mrcLabel]]);
+    card.querySelector('[data-mrc-open]').textContent=labels[8];
+    const readinessButton=document.querySelector('#openReadiness');if(readinessButton)readinessButton.textContent=uiLang==='en'?'View records / create model':uiLang==='vi'?'Xem hồ sơ / tạo mã giày':'查看紀錄／新增型體';
   };
   updateOverview();
   window.addEventListener('classicProjectsChanged',updateOverview);
   window.addEventListener('pcnDataHydrated',updateOverview);
   window.addEventListener('classicPostsChanged',updateOverview);
-  document.querySelector('#newPost')?.replaceChildren(Object.assign(document.createElement('span'),{textContent:'＋ New Post'}));
+  document.querySelector('.right')?.classList.add('pcnFocusRail');
+  document.querySelector('#mailReview')?.closest('.card')?.remove();
+  document.querySelector('.readyEntryCard')?.remove();
+  const readyButton=document.querySelector('#openReadiness');
+  if(readyButton){readyButton.className='quick';readyButton.textContent='查看紀錄／新增型體';document.querySelector('.pcnMrcFoot')?.append(readyButton)}
+  updateOverview();
 })();
 </script>
 
