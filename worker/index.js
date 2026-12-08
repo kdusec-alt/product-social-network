@@ -392,6 +392,12 @@ async function handleApi(request,env,url) {
     if(previous?.deleted)return err('此資料已刪除',409);
     const changeReason=s(entry.changeReason,500);delete entry.changeReason;
     if(previous&&kind==='posts'){
+      const wasClosed=previous.data?.status==='closed',isClosing=entry.status==='closed';
+      if(isClosing&&!wasClosed){
+        const assignments=Array.isArray(entry.assignments)?entry.assignments:(previous.data?.assignments||[]);
+        const outstanding=assignments.filter(item=>!['done','closed'].includes(item.status));
+        if(outstanding.length)return err('仍有指定回饋或待辦未完成，請先確認並完成後再結案。',409);
+      }
       const contentFields=['title','body','model','color','tagRefs','department','category4m'];
       const contentChanged=contentFields.some(field=>JSON.stringify(previous.data?.[field]??null)!==JSON.stringify(entry[field]??null));
       if(contentChanged&&!changeReason)return err('編輯貼文必須填寫修改原因，原始內容會保留在版本歷程。');
