@@ -187,11 +187,13 @@ mailButton.textContent = mailLabel('匯入郵件', 'Import mail', 'Nhập thư')
 mailButton.onclick = openMailImport;
 $('.topRight').prepend(mailButton);
 const sideMailButton = $('#mailReview');
-sideMailButton.onclick = openMailImport;
-sideMailButton.textContent = mailButton.textContent;
-const sideHelp = sideMailButton.parentElement.querySelectorAll('.help');
-if (sideHelp[0]) sideHelp[0].textContent = '選取電腦中的 Outlook .msg 檔案，解析後可預覽並建立貼文。';
-if (sideHelp[1]) sideHelp[1].textContent = '每封上限 25 MB，可一次選取多封。';
+if (sideMailButton) {
+  sideMailButton.onclick = openMailImport;
+  sideMailButton.textContent = mailButton.textContent;
+  const sideHelp = sideMailButton.parentElement.querySelectorAll('.help');
+  if (sideHelp[0]) sideHelp[0].textContent = '選取電腦中的 Outlook .msg 檔案，解析後可預覽並建立貼文。';
+  if (sideHelp[1]) sideHelp[1].textContent = '每封上限 25 MB，可一次選取多封。';
+}
 
 })();
 
