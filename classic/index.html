@@ -305,7 +305,7 @@ simplifySocialCards();
 <script src="./paleo-msg.js?v=24"></script>
 <script src="./paleo-mail.js?v=31"></script>
 <script src="./paleo-posts.js?v=79"></script>
-<script src="./paleo.js?v=30"></script>
+<script src="./paleo.js?v=31"></script>
 <script src="./paleo-workflow.js?v=26"></script>
 <link rel="stylesheet" href="./paleo-timeline.css?v=50">
 <script src="./paleo-timeline.js?v=50"></script>
@@ -390,7 +390,7 @@ const vpRenderBase = render;
 render = () => { renderVpAccountWatermark(); return vpRenderBase(); };
 renderVpAccountWatermark();
 </script>
-<script src="./paleo-chat.js?v=3"></script><link rel="stylesheet" href="./paleo-checklist.css?v=51"><script src="./paleo-checklist.js?v=52"></script><script src="./paleo-sync.js?v=59"></script><script src="./paleo-knowledge.js?v=4"></script><link rel="stylesheet" href="./paleo-my-work.css?v=1"><script src="./paleo-my-work.js?v=1"></script><script src="./profile.js"></script><script src="./paleo-trial.js?v=2"></script><script src="./paleo-decision.js?v=6"></script><script src="./paleo-meeting-report.js?v=1"></script><script src="./paleo-meeting.js?v=2"></script><script src="./paleo-classification.js?v=1"></script>
+<script src="./paleo-chat.js?v=3"></script><link rel="stylesheet" href="./paleo-checklist.css?v=51"><script src="./paleo-checklist.js?v=52"></script><script src="./paleo-sync.js?v=59"></script><script src="./paleo-knowledge.js?v=4"></script><link rel="stylesheet" href="./paleo-my-work.css?v=1"><script src="./paleo-my-work.js?v=1"></script><script src="./profile.js"></script><script src="./paleo-trial.js?v=2"></script><script src="./paleo-decision.js?v=6"></script><script src="./paleo-meeting-report.js?v=2"></script><script src="./paleo-meeting.js?v=3"></script><script src="./paleo-classification.js?v=1"></script>
 <style>
 /* v1.1.0-rc.1: wider work area and full model-readiness schedule */
 .layout:not(.modelsMode):not(.meetingMode){width:calc(100% - 32px);max-width:1800px;grid-template-columns:250px minmax(0,1fr) 310px;gap:22px}
@@ -802,7 +802,7 @@ body{background:#F5F7FA;color:#172B4D;font-family:Inter,system-ui,-apple-system,
     card.querySelector('[data-mrc-risk]').textContent=posts.filter(p=>p.status==='block'&&!p.withdrawn).length;
     card.querySelector('[data-mrc-progress]').style.width=pct+'%';
     card.querySelector('[data-mrc-summary]').textContent=projects.length?(closed+' Closed'):'尚無型體就緒資料';
-    const labels=uiLang==='en'?['MRC Readiness','Model readiness overview','Model projects','Ready','Pending','On Hold','Launch Risk','Checklist Completion','View Details →']:uiLang==='vi'?['MRC Readiness','Tổng quan mức độ sẵn sàng','Mã giày','Ready','Pending','On Hold','Rủi ro lên chuyền','Hoàn tất checklist','Xem chi tiết →']:['MRC 就緒狀態','VP 型體就緒總覽','型體專案','Ready','Pending','On Hold','上線風險','檢核完成率','查看詳情 →'];
+    const labels=uiLang==='en'?['MRC Readiness','Model readiness overview','Model projects','Ready','Pending','On Hold','Launch Risk','Checklist Completion','View Details →']:uiLang==='vi'?['Mức độ sẵn sàng MRC','Tổng quan mức độ sẵn sàng','Mã giày','Sẵn sàng','Chờ xử lý','Tạm dừng','Rủi ro lên chuyền','Hoàn tất kiểm tra','Xem chi tiết →']:['MRC 就緒狀態','VP 型體就緒總覽','型體專案','已就緒','待處理','暫停','上線風險','檢核完成率','查看詳情 →'];
     card.querySelector('[data-mrc-title]').textContent=labels[0];card.querySelector('[data-mrc-subtitle]').textContent=labels[1];
     card.querySelectorAll('[data-mrc-label]').forEach(el=>el.textContent=labels[{total:2,ready:3,pending:4,hold:5,risk:6,checklist:7}[el.dataset.mrcLabel]]);
     card.querySelector('[data-mrc-open]').textContent=labels[8];
@@ -834,8 +834,18 @@ body[data-theme="dark"] :is(input,textarea)::placeholder { color:#b6c7d9 !import
 body[data-theme="dark"] #socialRich:empty::before { color:#b6c7d9 !important; opacity:1; }
 body[data-theme="dark"] :is(.composerBox,.composerTools) { background:#1c2734 !important; border-color:#52677c !important; color:#e7eef8 !important; }
 
-@media(min-width:1121px){body .layout,body.feedCompact .layout,body.membersView .layout,body .layout.modelsMode,body .layout.meetingMode{width:calc(100% - 32px);max-width:1800px;grid-template-columns:var(--vp-side-width,250px) minmax(0,1fr) 310px;gap:22px;margin:10px auto}body .layout.modelsMode .right,body .layout.meetingMode .right{display:block}}
-@media(min-width:761px) and (max-width:1120px){body .layout,body.feedCompact .layout,body.membersView .layout,body .layout.modelsMode,body .layout.meetingMode{width:calc(100% - 32px);max-width:1800px;grid-template-columns:var(--vp-side-width,220px) minmax(0,1fr);gap:18px;margin:10px auto}body .layout .right{display:none}}
+@media(min-width:1121px){body .layout,body.feedCompact .layout,body.membersView .layout,body .layout.modelsMode,body .layout.meetingMode{width:calc(100% - 32px);max-width:1800px;grid-template-columns:300px minmax(0,1fr) 310px;gap:22px;margin:10px auto}body .layout.modelsMode .right,body .layout.meetingMode .right{display:block}}
+@media(min-width:761px) and (max-width:1120px){body .layout,body.feedCompact .layout,body.membersView .layout,body .layout.modelsMode,body .layout.meetingMode{width:calc(100% - 32px);max-width:1800px;grid-template-columns:300px minmax(0,1fr);gap:18px;margin:10px auto}body .layout .right{display:none}}
 @media(max-width:760px){body .layout,body.feedCompact .layout,body.membersView .layout,body .layout.modelsMode,body .layout.meetingMode{display:block;width:calc(100% - 16px);margin:10px auto}}
+
+/* Shared page geometry and existing control styles. */
+.layout .side,.layout .main { min-width:0; }
+.layout .vpResizeHandle { display:none !important; }
+body[data-theme="dark"] .checklistUnits button.active { background:#30445b !important; color:#fff !important; border-color:#88b7ef !important; }
+body[data-theme="dark"] button.active { color:#f2f6fb !important; }
+#membersArea .membersCard > h2, #checklistAdminArea .checklistAdmin > h2, #meetingArea .pdcHeader h2 { display:none; }
+.meetingReportTools input[type="search"] { width:100%; max-width:520px; min-height:42px; border:1px solid #ccd9e6; border-radius:8px; padding:9px 12px; font:inherit; }
+.meetingReportTools .meetingReportActions { display:flex; gap:8px; flex-wrap:wrap; }
+body[data-theme="dark"] .meetingReportTools input[type="search"] { background:#253242; color:#e7eef8; border-color:#48617c; }
 </style></body></html>
 
