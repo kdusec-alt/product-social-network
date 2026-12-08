@@ -6,7 +6,7 @@ function canDelete(post) {
     (activeUser.unit === '管理者' || post.author === activeUser.name || post.author === activeUser.name + ' · ' + activeUser.unit);
 }
 postHtml = post => {
-  const isMail = !!post.mailHash || /^Outlook\s*MSG$/i.test(String(post.source || '').trim()) || String(post.id).startsWith('MAIL-');
+  const isMail = !!post.mailHash || /outlook|e-?mail|郵件|郵件匯入|\.msg/i.test(String(post.source || '')) || String(post.id).startsWith('MAIL-');
   let card = base(isMail ? {...post, body:''} : post);
   if (isMail) {
     const body = String(post.originalMail || post.body || '');
@@ -18,7 +18,9 @@ postHtml = post => {
       '<details class="mailCardDetails"><summary>' + tr('查看原始郵件','View source email','Xem thư gốc') +
       '</summary><div>' + esc(body) + '</div></details>');
   }
+  const incompleteClosure = post.status === 'closed' && Array.isArray(post.assignments) && post.assignments.some(item => !['done','closed'].includes(item.status));
   card = card.replace('</div><div class="postBody">', () =>
+    (incompleteClosure ? '<div class="notice">'+tr('結案狀態與待辦回覆不一致，請確認未完成回饋後再結案。','Closure status conflicts with pending feedback. Review outstanding tasks before closing.','Trạng thái đóng chưa khớp phản hồi còn thiếu. Vui lòng kiểm tra việc đang mở trước khi đóng.')+'</div>' : '') +
     (post.withdrawn ? '<div class="postArchiveNotice"><strong>'+tr('已撤下 · 歷史保留','Withdrawn · history retained','Đã rút · lưu lịch sử')+'</strong><span>'+esc(post.withdrawalReason||'')+'</span></div>' : '') +
     (post.withdrawn && (activeUser?.role==='admin'||activeUser?.unit==='管理者') ? '<button type="button" class="quick" data-restore-post="' + esc(post.id) + '">' + tr('管理者恢復','Restore post','Khôi phục bài viết') + '</button>' : '') +
     (canDelete(post) ? '<button type="button" class="postDelete" data-withdraw-post="' + esc(post.id) + '">' +
