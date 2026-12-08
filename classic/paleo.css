@@ -436,3 +436,11 @@ body[data-theme="dark"] .pcnMrcMetric b { color:#f3f7ff !important; }
 body[data-theme="dark"] .pcnMrcMetric span { color:#c6d5e7 !important; }
 body[data-theme="dark"] .search input::placeholder { color:#b6c7d9 !important; opacity:1; }
 body[data-theme="dark"] #mineCount { color:#172b4d !important; background:#e5edf8 !important; }
+
+/* Dark surfaces for the personal work panel and knowledge filters. */
+body[data-theme="dark"] .myWorkHome { background:#1c2734 !important; color:#e7eef8 !important; border-color:#3b4a5e !important; }
+body[data-theme="dark"] .myWorkMetrics > div { background:#27384a !important; border-color:#405269 !important; color:#f3f7ff !important; }
+body[data-theme="dark"] .myWorkMetrics span, body[data-theme="dark"] .myWorkHeading p, body[data-theme="dark"] .myWorkNote, body[data-theme="dark"] .myWorkEmpty, body[data-theme="dark"] .myWorkCopy small, body[data-theme="dark"] .myWorkDue { color:#c3d3e4 !important; }
+body[data-theme="dark"] .myWorkNote { border-color:#405269 !important; }
+body[data-theme="dark"] .kbFilters button.active { background:#3b5c83 !important; color:#fff !important; border-color:#80b6f2 !important; }
+body[data-theme="dark"] .kbToolbar input::placeholder, body[data-theme="dark"] .reply input::placeholder { color:#b6c7d9 !important; opacity:1; }
