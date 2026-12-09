@@ -56,7 +56,10 @@ function paleoTracking() {
   const entries = [...new Map(notifications.filter(n => existing.has(n.postId) && isMine(n.recipient)).map(n => [n.postId, n])).values()];
   const title = paleoLabel('我的追蹤', 'Following', 'Đang theo dõi');
   $('#paleoReady').textContent = paleoLabel('型體就緒', 'Readiness', 'Sẵn sàng mẫu');
-  $('#paleoMail').textContent = $('#paleoLocalMail').textContent = paleoLabel('匯入 Outlook 郵件', 'Import Outlook mail', 'Nhập thư Outlook');
+  const mailButton = $('#paleoMail'), localMailButton = $('#paleoLocalMail');
+  const mailButtonLabel = paleoLabel('匯入 Outlook 郵件', 'Import Outlook mail', 'Nhập thư Outlook');
+  if (mailButton) { mailButton.textContent = mailButtonLabel; mailButton.setAttribute('aria-label', mailButtonLabel); mailButton.title = mailButtonLabel; }
+  if (localMailButton) localMailButton.textContent = mailButtonLabel;
   $('#paleoMail').setAttribute('aria-label', $('#paleoMail').textContent); $('#paleoMail').title = $('#paleoMail').textContent;
   $('#paleoFollow').textContent = title;
   panel.innerHTML = '<h3>' + title + '</h3>' + (entries.length ? entries.map(n =>
