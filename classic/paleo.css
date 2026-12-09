@@ -464,3 +464,9 @@ body[data-theme="light"] #checklistAdminArea .checklistUnits > button.active:act
   border-color:#8ea9c6 !important;
   color:#18283a !important;
 }
+
+
+/* Keep the account watermark visible over the dark Outlook import dialog only. */
+body[data-theme="dark"]:has(#paleoMailForm) #vpAccountWatermark {
+  z-index: 31;
+}
