@@ -444,3 +444,23 @@ body[data-theme="dark"] .myWorkMetrics span, body[data-theme="dark"] .myWorkHead
 body[data-theme="dark"] .myWorkNote { border-color:#405269 !important; }
 body[data-theme="dark"] .kbFilters button.active { background:#3b5c83 !important; color:#fff !important; border-color:#80b6f2 !important; }
 body[data-theme="dark"] .kbToolbar input::placeholder, body[data-theme="dark"] .reply input::placeholder { color:#b6c7d9 !important; opacity:1; }
+
+/* Keep the selected department tab legible after mouse and keyboard activation. */
+body[data-theme="dark"] #checklistAdminArea .checklistUnits > button.active,
+body[data-theme="dark"] #checklistAdminArea .checklistUnits > button.active:hover,
+body[data-theme="dark"] #checklistAdminArea .checklistUnits > button.active:focus,
+body[data-theme="dark"] #checklistAdminArea .checklistUnits > button.active:focus-visible,
+body[data-theme="dark"] #checklistAdminArea .checklistUnits > button.active:active {
+  background-color:#30445b !important;
+  border-color:#88b7ef !important;
+  color:#f2f6fb !important;
+}
+body[data-theme="light"] #checklistAdminArea .checklistUnits > button.active,
+body[data-theme="light"] #checklistAdminArea .checklistUnits > button.active:hover,
+body[data-theme="light"] #checklistAdminArea .checklistUnits > button.active:focus,
+body[data-theme="light"] #checklistAdminArea .checklistUnits > button.active:focus-visible,
+body[data-theme="light"] #checklistAdminArea .checklistUnits > button.active:active {
+  background-color:#e8eef6 !important;
+  border-color:#8ea9c6 !important;
+  color:#18283a !important;
+}
