@@ -96,23 +96,31 @@ render = () => {
   profile.innerHTML = activeUser
     ? '<span class="avatar">' + esc(activeUser.initials) + '</span><div><b>' +
       esc(activeUser.name) + '</b><div>' + esc(activeUser.unit) + '</div></div>' : '';
-  const mode = feedModes.get(activeUser?.account) || 'all';
+  const canViewWithdrawn = activeUser?.role === 'admin' || activeUser?.unit === '管理者';
+  const requestedMode = feedModes.get(activeUser?.account) || 'all';
+  const mode = requestedMode === 'withdrawn' && !canViewWithdrawn ? 'all' : requestedMode;
   const options = [
     ['all', paleoLabel('全部動態', 'All activity', 'Tất cả hoạt động')],
     ['related', paleoLabel('與我相關', 'Relevant to me', 'Liên quan đến tôi')],
-    ['mrc', 'MRC']
+    ['mrc', 'MRC'],
+    ...(canViewWithdrawn ? [['withdrawn', paleoLabel('撤下紀錄', 'Withdrawn archive', 'Bài đã rút')]] : [])
   ];
   bar.innerHTML = options.map(([key, label]) =>
     '<button type="button" data-feed-mode="' + key + '" aria-pressed="' + (mode === key) + '">' + label + '</button>'
   ).join('');
   const original = posts;
-  if (!bar.hidden && mode === 'mrc') {
-    posts = posts.filter(isMrcPost);
-  } else if (!bar.hidden && mode !== 'all' && !query.trim()) {
-    const tagged = new Set(notifications.filter(n => isMine(n.recipient)).map(n => n.postId));
-    const ranked = posts.map(post => ({post, score:feedRelevance(post, tagged)}));
-    posts = ranked.filter(item => mode !== 'related' || item.score > 0)
-      .sort((a,b) => (mode === 'personal' ? Number(Date.now()-Number(String(b.post.id).replace(/^MRC-/,'')) < 86400000)-Number(Date.now()-Number(String(a.post.id).replace(/^MRC-/,'')) < 86400000) : 0) || b.score - a.score).map(item => item.post);
+  if (!bar.hidden && mode === 'withdrawn' && canViewWithdrawn) {
+    posts = posts.filter(post => post.withdrawn);
+  } else {
+    posts = posts.filter(post => !post.withdrawn);
+    if (!bar.hidden && mode === 'mrc') {
+      posts = posts.filter(isMrcPost);
+    } else if (!bar.hidden && mode !== 'all' && !query.trim()) {
+      const tagged = new Set(notifications.filter(n => isMine(n.recipient)).map(n => n.postId));
+      const ranked = posts.map(post => ({post, score:feedRelevance(post, tagged)}));
+      posts = ranked.filter(item => mode !== 'related' || item.score > 0)
+        .sort((a,b) => (mode === 'personal' ? Number(Date.now()-Number(String(b.post.id).replace(/^MRC-/,'')) < 86400000)-Number(Date.now()-Number(String(a.post.id).replace(/^MRC-/,'')) < 86400000) : 0) || b.score - a.score).map(item => item.post);
+    }
   }
   try { paleoRender(); } finally { posts = original; }
   paleoTracking();
