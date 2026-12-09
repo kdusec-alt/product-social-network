@@ -10,7 +10,10 @@ postHtml = post => {
   let card = base(isMail ? {...post, body:''} : post);
   if (isMail) {
     const body = String(post.originalMail || post.body || '');
-    const preview = mailIssueSummary(post.body || body);
+    // Keep feed rendering independent of the optional mail importer script.
+    const preview = typeof mailIssueSummary === 'function'
+      ? mailIssueSummary(post.body || body)
+      : String(post.body || body).replace(/\s+/g, ' ').trim().slice(0, 320);
     const mentionedUsers = Array.isArray(post.mentionedUsers) ? post.mentionedUsers : [];
     card = card.replace('<p></p>', () =>
       (preview ? '<div class="mailCardPreview">' + esc(preview) + '</div>' : '') +
