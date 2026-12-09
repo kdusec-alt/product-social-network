@@ -11,8 +11,10 @@ postHtml = post => {
   if (isMail) {
     const body = String(post.originalMail || post.body || '');
     const preview = mailIssueSummary(post.body || body);
+    const mentionedUsers = Array.isArray(post.mentionedUsers) ? post.mentionedUsers : [];
     card = card.replace('<p></p>', () =>
       (preview ? '<div class="mailCardPreview">' + esc(preview) + '</div>' : '') +
+      (mentionedUsers.length ? '<div class="mailMentionRefs">' + mentionedUsers.map(user => '<span class="tagToken">@' + esc(user.name || user.email) + '</span>').join(' ') + '</div>' : '') +
       (Array.isArray(post.mailAttachments) && post.mailAttachments.length ?
         ('<section class="mailAttachmentList mailGalleryBar"><strong>'+tr('來源郵件附件','Email attachments','Tệp đính kèm')+' · '+post.mailAttachments.length+'</strong><button type="button" class="quick" data-mail-gallery="'+esc(post.id)+'">'+tr('查看附件','View attachments','Xem tệp')+'</button></section>') : '') +
       '<details class="mailCardDetails"><summary>' + tr('查看原始郵件','View source email','Xem thư gốc') +

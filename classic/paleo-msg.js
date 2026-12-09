@@ -78,6 +78,21 @@ function readPaleoMsg(buffer) {
     return '';
   }
   const fields = children(root);
+  const messageTime = () => {
+    for (const code of ['0E060040', '00390040']) {
+      const entry = fields.find(item => item.name === '__substg1.0_' + code);
+      if (!entry) continue;
+      try {
+        const raw = value(entry);
+        if (raw.byteLength < 8) continue;
+        const ticks = new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getBigUint64(0, true);
+        const milliseconds = Number(ticks / 10000n) - 11644473600000;
+        if (Number.isFinite(milliseconds) && milliseconds > 0) return new Date(milliseconds).toISOString();
+      } catch {}
+    }
+    return '';
+  };
+  const receivedAt = messageTime();
   const attachments = fields.filter(e => e.name.startsWith('__attach_version1.0_')).map(e => {
     const items = children(e);
     const filename = property(items, '3707') || property(items, '3704');
@@ -97,6 +112,6 @@ function readPaleoMsg(buffer) {
     return { name, size, mime, data: data && mime.startsWith('image/') ? value(data) : null };
   });
   return { subject: property(fields, '0037'), body: property(fields, '1000'),
-    messageId: property(fields, '1035'), attachments,
+    messageId: property(fields, '1035'), receivedAt, attachments,
     photoNames: attachments.map(item => item.name).filter(name => /\.(png|jpe?g|gif|webp|bmp)$/i.test(name)) };
 }

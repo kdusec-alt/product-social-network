@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 5262)
+Total output lines: 246
+
 function latestMailReply(body) {
   const text = String(body || '').replace(/\r\n?/g, '\n').trim();
   const boundary = /(?:^|\n|[ \t])(?:-{2,}\s*(?:Original Message|原始郵件)\s*-*|(?:寄件者|發件人|发件人|From|Từ)\s*[:：]|本電子郵件及其附件|本电子邮件及其附件|This e-mail, including|This email, including|Best\s*(?:&|and)?\s*Regards\b|Kind Regards\b|Trân trọng\b)|\n\s*>/i;
@@ -48,6 +51,25 @@ function paleoAttachmentList(attachments) {
       (item.data && item.mime?.startsWith('image/') ? '<img class="mailImageThumb" data-mail-thumb="' + index + '" alt="' + esc(item.name) + '">' : '')).join('') + '</section>';
 }
 function paleoImageBlob(item) { return new Blob([item.data], {type:item.mime || 'application/octet-stream'}); }
+function paleoMailTitleKey(value) {
+  return String(value || '').normalize('NFKC').replace(/^(?:(?:RE|FW|FWD)\s*[:：]\s*)+/i, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+}
+function paleoMailSameContent(post, mail) {
+  const body = value => String(value || '').replace(/\r\n?/g, '\n').trim();
+  if (post.mailHash && post.mailHash === mail.hash) return true;
+  if (paleoMailTitleKey(post.mailSubject || post.title) !== paleoMailTitleKey(mail.subject)) return false;
+  if (body(post.originalMail) !== body(mail.body)) return false;
+  const prior = (post.mailAttachments || []).map(x => [x.name, Number(x.size) || 0].join(':')).sort().join('|');
+  const current = (mail.attachments || []).map(x => [x.name, Number(x.size) || 0].join(':')).sort().join('|');
+  return !prior || prior === current;
+}
+function paleoMailMentionUsers(value, users) {
+  const names = [...new Set(String(value || '').split(/[,，;；\n]+/).map(x => x.trim().replace(/^@/, '')).filter(Boolean))];
+  return names.map(name => {
+    const user = users.find(item => [item.name, item.email, item.account].some(value => String(value || '').toLocaleLowerCase() === name.toLocaleLowerCase()));
+    return {id:user?.id || '', email:user?.email || (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name) ? name : ''), name:user?.name || name, unit:user?.unit || ''};
+  });
+}
 function paleoOpenImage(item) {
   const url = URL.createObjectURL(paleoImageBlob(item));
   const layer = document.createElement('div'); layer.className = 'mailImageLightbox'; layer.setAttribute('role','dialog'); layer.setAttribute('aria-label',item.name);
@@ -62,7 +84,8 @@ function openMailImport() {
   const submit = $('#submitModal');
   submit.hidden = true;
   const form=$('#paleoMailForm'),fileInput=form.querySelector('input[type=file]');
-  let lastFileSet='';
+  let mentionDirectoryPromise;
+  const getMentionDirectory=()=>mentionDirectoryPromise ||= fetch('/api/users',{credentials:'same-origin'}).then(response=>response.ok?response.json():[]).catch(()=>[]);
   const autoParse=()=>form.requestSubmit();
   fileInput.addEventListener('change',autoParse);
   form.addEventListener('dragover',event=>{if(event.dataTransfer.types.includes('Files')){event.preventDefault();form.classList.add('mailDropActive')}});
@@ -75,9 +98,6 @@ function openMailImport() {
     e.preventDefault();
     const results = $('#paleoMailResults');
     const files = [...fileInput.files];
-    const fileSet=files.map(file=>file.name+':'+file.size+':'+file.lastModified).join('|');
-    if(fileSet&&fileSet===lastFileSet)return;
-    lastFileSet=fileSet;
     form.querySelector('button').disabled = true;
     results.replaceChildren();
     for (const file of files) {
@@ -90,36 +110,58 @@ function openMailImport() {
         const mail = readPaleoMsg(buffer);
         if (!mail.subject && !mail.body) throw new Error('郵件沒有可讀取的主旨或純文字內文');
         const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buffer))].map(x => x.toString(16).padStart(2,'0')).join('');
-        let matchedPost = posts.find(p => p.mailHash === hash || mail.messageId && p.mailMessageId === mail.messageId);
+        mail.hash = hash;
+        const titleKey = paleoMailTitleKey(mail.subject);
+        let matchedPost = posts.find(p => !p.withdrawn && (p.mailHash === hash || mail.messageId && p.mailMessageId === mail.messageId)) ||
+          posts.find(p => !p.withdrawn && (p.mailHash || String(p.source || '').toLowerCase().includes('outlook')) && paleoMailTitleKey(p.mailSubject || p.title) === titleKey);
+        const sameContent = () => matchedPost && paleoMailSameContent(matchedPost, mail);
         const exists = () => !!matchedPost;
         const values = paleoClassify(mail);
         const trialInfo = window.trialMailInfo?.(mail);
-        if(trialInfo){values.model=trialInfo.model||values.model;values.color=trialInfo.color||values.color;values.owner=values.owner||'CM';}
-        row.innerHTML = '<strong>' + esc(file.name) + '</strong>' +
-          [['subject','主旨',mail.subject],['model','型體',values.model],['color','配色',values.color],['owner','責任單位',values.owner]].map(([key,label,value]) =>
-            '<label>' + label + ' <input data-field="' + key + '" value="' + esc(value) + '"></label>').join('') +
-          '<label>' + mailLabel('問題摘要（發布前請確認）','Issue summary (review before posting)','Tóm tắt vấn đề (xem lại trước khi đăng)') + '<textarea aria-label="問題摘要" required>' + esc(mailIssueSummary(mail.body)) + '</textarea></label>' +
-          paleoAttachmentList(mail.attachments) +
+        if(trialInfo){values.model=trialInfo.model||values.model;values.color=trialInfo.color||values.color;values.owner=values.…262 tokens truncated…hments) +
           '<details class="mailCardDetails"><summary>' + mailLabel('查看原始郵件','View source email','Xem thư gốc') + '</summary><div>' + esc(mail.body) + '</div></details>' +
-          '<button type="button" data-confirm-mail>' + (exists() ? '補入圖片至既有貼文' : mailLabel('確認並建立貼文', 'Confirm and create post', 'Xác nhận và đăng bài')) + '</button><output></output>';
+          '<button type="button" data-confirm-mail>' + (exists() ? (sameContent() ? '已匯入' : '更新既有郵件貼文') : mailLabel('確認並建立貼文', 'Confirm and create post', 'Xác nhận và đăng bài')) + '</button><output></output>';
+        const options = document.createElement('datalist'); options.id = mentionListId;
+        const directory = await getMentionDirectory();
+        options.innerHTML = (Array.isArray(directory) ? directory : []).map(user => '<option value="' + esc(user.name || user.email) + '">' + esc([user.email,user.unit].filter(Boolean).join(' · ')) + '</option>' +
+          (user.email ? '<option value="' + esc(user.email) + '">' + esc(user.name || user.email) + '</option>' : '')).join('');
+        row.append(options);
+        if (matchedPost && sameContent()) {
+          const notice = row.querySelector('output');
+          notice.textContent = '此主旨與郵件內容已導入，內容沒有變更。';
+          row.querySelector('[data-confirm-mail]').disabled = true;
+        } else if (matchedPost) {
+          row.querySelector('output').textContent = '找到相同主旨的既有貼文；郵件內容不同，確認後會更新原貼文。';
+        }
         if(trialInfo){const matches=trialMatches(values.model,values.color);const notice=document.createElement('p');notice.className='trialAlert';notice.textContent=matches.length===1?'已辨識試做通知：確認匯入後自動關聯 MRC，啟動六項準備查核。':'已辨識試做通知：目前無唯一相符 MRC，匯入後保留待關聯警訊及六項查核。';row.querySelector('[data-confirm-mail]').before(notice);}
         row.querySelectorAll('[data-mail-thumb]').forEach(image => { const item = mail.attachments[Number(image.dataset.mailThumb)], url=URL.createObjectURL(paleoImageBlob(item)); image.onload=()=>URL.revokeObjectURL(url); image.src=url; });
         row.querySelectorAll('[data-mail-image]').forEach(button => button.onclick = () => paleoOpenImage(mail.attachments[Number(button.dataset.mailImage)]));
         row.querySelector('[data-confirm-mail]').onclick = async () => {
+          const confirmButton = row.querySelector('[data-confirm-mail]');
+          const wasExisting = !!matchedPost;
           const field = name => row.querySelector('[data-field="' + name + '"]').value.trim();
           const title = field('subject'), model = field('model'), color = field('color'), owner = field('owner');
           if (!activeUser) return;
-          if (!exists() && (!title || !model || !color || !owner)) { row.querySelector('output').textContent = '請確認主旨、型體、配色與責任單位'; return; }
-          if (!exists() && posts.some(p => p.mailHash === hash || mail.messageId && p.mailMessageId === mail.messageId)) { row.querySelector('output').textContent = '這封郵件已匯入'; return; }
-          const summary = row.querySelector('textarea').value.trim();
-          if (!exists() && !summary) { row.querySelector('output').textContent = '請填寫問題摘要'; return; }
+          if (!(title || matchedPost?.title) || !(model || matchedPost?.model) || !(color || matchedPost?.color) || !(owner || matchedPost?.owner)) { row.querySelector('output').textContent = '請確認主旨、型體、配色與責任單位'; return; }
+          if (wasExisting && sameContent()) { row.querySelector('output').textContent = '此主旨與郵件內容已導入，內容沒有變更。'; confirmButton.disabled = true; return; }
+          const summary = row.querySelector('textarea').value.trim() || matchedPost?.body || '';
+          if (!summary) { row.querySelector('output').textContent = '請填寫問題摘要'; return; }
+          const receivedAt = mail.receivedAt || matchedPost?.mailReceivedAt || new Date().toISOString();
           const post = matchedPost || {id:'MAIL-' + crypto.randomUUID(), model, color, owner, title, body:summary, originalMail:mail.body,
             status:'progress', td:'待確認', factory:'待確認', season:'待確認', people:'待指定', stage:'待確認',
-            launch:'待維護', due:'待確認', author:activeUser.name, time:new Date().toLocaleString(),
-            photo:'尚未附照片', source:'Outlook MSG', comments:[], mailHash:hash, mailMessageId:mail.messageId,
+            launch:'待維護', due:'待確認', author:activeUser.name,
+            photo:'尚未附照片', source:'Outlook MSG', comments:[],
             mailAttachments:mail.attachments.map(({name,size,mime}) => ({name,size,mime}))};
+          const mentionedUsers = paleoMailMentionUsers(field('mentions'), await getMentionDirectory());
+          const mailDate = new Date(receivedAt);
+          Object.assign(post,{title:title||post.title,mailSubject:mail.subject||title||post.title,mailSubjectKey:titleKey,model:model||post.model,color:color||post.color,owner:owner||post.owner,body:summary,originalMail:mail.body,
+            mailHash:hash,mailMessageId:mail.messageId||post.mailMessageId||'',mailReceivedAt:receivedAt,
+            time:Number.isNaN(mailDate.getTime())?post.time:mailDate.toLocaleString(uiLang==='en'?'en-US':uiLang==='vi'?'vi-VN':'zh-TW',{timeZone:'Asia/Bangkok'})+' · Outlook MSG',
+            mentionedUsers,tagRefs:[...(post.tagRefs||[]).filter(ref=>ref.category!=='mail-mention')],
+            mailAttachments:[...(post.mailAttachments||[])]});
+          post.updatedAt=new Date().toISOString();
           window.prepareTrialPost?.(post,mail);
-          if (!exists()) {
+          if (!wasExisting) {
             posts.unshift(post);
             try { save(); } catch {
               posts.shift();
@@ -128,12 +170,12 @@ function openMailImport() {
             }
           }
           matchedPost = post;
-          const confirmButton = row.querySelector('[data-confirm-mail]'); confirmButton.disabled = true;
+          confirmButton.disabled = true;
           const output = row.querySelector('output');
           confirmButton.textContent='正在補入圖片…';
           try {
             if (!window.persistClassicPost || !window.uploadClassicMailImage) throw new Error('後端圖片儲存尚未就緒，貼文已建立，請重新整理後重試附件上傳。');
-            output.textContent = exists() ? '正在補上圖片到既有貼文…' : mailLabel('正在儲存郵件圖片…','Saving email images…','Đang lưu ảnh trong email…');
+            output.textContent = wasExisting ? '正在更新既有郵件貼文…' : mailLabel('正在儲存郵件圖片…','Saving email images…','Đang lưu ảnh trong email…');
             await window.persistClassicPost(post);
             if (!Array.isArray(post.mailAttachments)) post.mailAttachments=[];
             const imageFiles = mail.attachments.map((item,index)=>({item,index})).filter(x=>x.item.data&&x.item.mime?.startsWith('image/'));
@@ -155,16 +197,16 @@ function openMailImport() {
             row.querySelector('[data-mail-imported-gallery]')?.remove();output.insertAdjacentElement('afterend',gallery);
             gallery.querySelectorAll('img').forEach(image=>image.onerror=()=>{image.alt='圖片讀取失敗：'+image.alt;image.classList.add('mailImageLoadFailed')});
             confirmButton.textContent='圖片已補入（'+savedImages.length+' 張）';
-            output.textContent = exists() ? '貼文資料已確認寫入；上方縮圖可直接檢查，點圖可放大。' : mailLabel('貼文與圖片已建立','Post and images created','Đã tạo bài viết và hình ảnh');
+            output.textContent = wasExisting ? '郵件內容已更新；原貼文、回覆與附件關聯已保留。' : mailLabel('貼文與圖片已建立','Post and images created','Đã tạo bài viết và hình ảnh');
           } catch(error) {
             try {if(post.mailAttachments?.some(item=>item.attachmentId)){await window.persistClassicPost(post);save()}}catch{}
-            output.textContent = (exists()?'圖片補入未完成：':'貼文已建立，圖片補入未完成：') + error.message;
+            output.textContent = (wasExisting?'郵件更新未完成：':'貼文建立未完成：') + error.message;
             confirmButton.textContent='重試未完成圖片';
             confirmButton.disabled = false;
           }
           render();
         };
-        if(matchedPost&&mail.attachments.some(item=>item.data&&item.mime?.startsWith('image/'))){
+        if(matchedPost&&!sameContent()&&mail.attachments.some(item=>item.data&&item.mime?.startsWith('image/'))){
           row.querySelector('output').textContent='已找到原有貼文，正在自動補入郵件圖片…';
           row.querySelector('[data-confirm-mail]').click();
         }
@@ -173,6 +215,7 @@ function openMailImport() {
       }
     }
     form.querySelector('button[type="submit"]').disabled = false;
+    fileInput.value = '';
   };
 }
 const paleoModal = modal;

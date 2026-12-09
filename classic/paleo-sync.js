@@ -71,11 +71,13 @@
   updates.textContent='有新動態，點此更新';
   document.querySelector('#posts').before(updates);
   function detectMentions(records) {
-    const names = new Set([activePersona, activeUnit, activeUser?.name, activeUser?.account, identity?.name, identity?.unit].filter(Boolean).map(x=>x.toLowerCase()));
+    const names = new Set([activePersona, activeUnit, activeUser?.name, activeUser?.account, identity?.id, identity?.email, identity?.name, identity?.unit].filter(Boolean).map(x=>String(x).toLowerCase()));
     const existing = new Set(notifications.filter(n=>isMine(n.recipient)).map(n=>n.postId));
     let changed=false;
     for (const {data:p} of records) {
-      if(existing.has(p.id) || !(p.tagRefs||[]).some(t=>t.marker==='@' && names.has(String(t.name).toLowerCase()))) continue;
+      const mentioned = (p.tagRefs||[]).some(t=>t.marker==='@' && names.has(String(t.name).toLowerCase())) ||
+        (p.mentionedUsers||[]).some(user => user.id && identity?.id && user.id===identity.id || user.email && identity?.email && String(user.email).toLowerCase()===String(identity.email).toLowerCase() || names.has(String(user.name||'').toLowerCase()));
+      if(existing.has(p.id) || !mentioned) continue;
       notifications.unshift({id:'mention:'+identity.id+':'+p.id, recipient:activePersona, actor:p.author, postId:p.id,
         model:p.model,color:p.color,title:p.title,time:p.time,read:false});
       existing.add(p.id);changed=true;
