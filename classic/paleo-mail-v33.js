@@ -115,7 +115,14 @@ function openMailImport() {
         const exists = () => !!matchedPost;
         const values = paleoClassify(mail);
         const trialInfo = window.trialMailInfo?.(mail);
-        if(trialInfo){values.model=trialInfo.model||values.model;values.color=trialInfo.color||values.color;values.owner=values.…262 tokens truncated…hments) +
+        if(trialInfo){values.model=trialInfo.model||values.model;values.color=trialInfo.color||values.color;values.owner=values.owner||'CM';}
+        const mentionListId = 'mail-mentions-' + crypto.randomUUID();
+        row.innerHTML = '<strong>' + esc(file.name) + '</strong>' +
+          [['subject','主旨',mail.subject],['model','型體',values.model],['color','配色',values.color],['owner','責任單位',values.owner]].map(([key,label,value]) =>
+            '<label>' + label + ' <input data-field="' + key + '" value="' + esc(value) + '"></label>').join('') +
+          '<label>標註 <input data-field="mentions" list="' + mentionListId + '"></label>' +
+          '<label>' + mailLabel('問題摘要（發布前請確認）','Issue summary (review before posting)','Tóm tắt vấn đề (xem lại trước khi đăng)') + '<textarea aria-label="問題摘要" required>' + esc(mailIssueSummary(mail.body)) + '</textarea></label>' +
+          paleoAttachmentList(mail.attachments) +
           '<details class="mailCardDetails"><summary>' + mailLabel('查看原始郵件','View source email','Xem thư gốc') + '</summary><div>' + esc(mail.body) + '</div></details>' +
           '<button type="button" data-confirm-mail>' + (exists() ? (sameContent() ? '已匯入' : '更新既有郵件貼文') : mailLabel('確認並建立貼文', 'Confirm and create post', 'Xác nhận và đăng bài')) + '</button><output></output>';
         const options = document.createElement('datalist'); options.id = mentionListId;
