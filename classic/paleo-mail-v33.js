@@ -51,14 +51,18 @@ function paleoImageBlob(item) { return new Blob([item.data], {type:item.mime || 
 function paleoMailTitleKey(value) {
   return String(value || '').normalize('NFKC').replace(/^(?:(?:RE|FW|FWD)\s*[:：]\s*)+/i, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
 }
-function paleoMailSameContent(post, mail) {
-  const body = value => String(value || '').replace(/\r\n?/g, '\n').trim();
-  if (post.mailHash && post.mailHash === mail.hash) return true;
-  if (paleoMailTitleKey(post.mailSubject || post.title) !== paleoMailTitleKey(mail.subject)) return false;
-  if (body(post.originalMail) !== body(mail.body)) return false;
-  const prior = (post.mailAttachments || []).map(x => [x.name, Number(x.size) || 0].join(':')).sort().join('|');
-  const current = (mail.attachments || []).map(x => [x.name, Number(x.size) || 0].join(':')).sort().join('|');
-  return !prior || prior === current;
+const ids=x=>String(x||'').match(/<[^<>\s]+@[^<>\s]+>/g)||[];
+let queue=Promise.resolve();
+function findThread(mail){
+  const matches=posts.filter(p=>!p.withdrawn&&(p.mailHash===mail.hash||p.mailPendingHash===mail.hash||
+    (p.mailHistory||[]).some(m=>m.hash===mail.hash)||
+    [...ids(p.mailMessageId),...(p.mailHistory||[]).flatMap(m=>m.ids||[])].some(id=>mail.ids.includes(id))));
+  if(matches.length>1)throw Error('郵件關聯不唯一，請人工確認');
+  return matches[0];
+}
+function paleoMailSameContent(p,m){
+  return p.mailHash===m.hash||(p.mailHistory||[]).some(x=>x.hash===m.hash||
+    (m.messageId&&x.messageId===m.messageId&&x.body===m.body&&x.files===m.files));
 }
 function paleoMailMentionUsers(value, users) {
   const names = [...new Set(String(value || '').split(/[,，;；\n]+/).map(x => x.trim().replace(/^@/, '')).filter(Boolean))];
@@ -97,6 +101,15 @@ function openMailImport() {
     const files = [...fileInput.files];
     form.querySelector('button').disabled = true;
     results.replaceChildren();
+    const done=new Set();
+    const finish=row=>{
+      done.add(row);
+      if(done.size===files.length&&$('#paleoMailForm')===form&&$('#modalBack.show')){
+        toast(mailLabel('郵件處理完成','Mail processed','Đã xử lý thư'));
+        close();
+        render();
+      }
+    };
     for (const file of files) {
       const row = document.createElement('section');
       row.className = 'paleoMailRow';
@@ -109,8 +122,10 @@ function openMailImport() {
         const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buffer))].map(x => x.toString(16).padStart(2,'0')).join('');
         mail.hash = hash;
         const titleKey = paleoMailTitleKey(mail.subject);
-        let matchedPost = posts.find(p => !p.withdrawn && (p.mailHash === hash || mail.messageId && p.mailMessageId === mail.messageId)) ||
-          posts.find(p => !p.withdrawn && (p.mailHash || String(p.source || '').toLowerCase().includes('outlook')) && paleoMailTitleKey(p.mailSubject || p.title) === titleKey);
+        mail.ids=[...ids(mail.messageId),...ids(mail.inReplyTo),...ids(mail.references)];
+        for(const item of mail.attachments)if(item.data)item.digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',item.data)),x=>x.toString(16).padStart(2,'0')).join('');
+        mail.files=JSON.stringify(mail.attachments.map(x=>x.digest||[x.name,x.size]).sort());
+        let matchedPost=findThread(mail);
         const sameContent = () => matchedPost && paleoMailSameContent(matchedPost, mail);
         const exists = () => !!matchedPost;
         const values = paleoClassify(mail);
@@ -133,93 +148,86 @@ function openMailImport() {
         if (matchedPost && sameContent()) {
           const notice = row.querySelector('output');
           notice.textContent = '此主旨與郵件內容已導入，內容沒有變更。';
-          row.querySelector('[data-confirm-mail]').disabled = true;
+          row.querySelector('[data-confirm-mail]').disabled = true; done.add(row);
         } else if (matchedPost) {
           row.querySelector('output').textContent = '找到相同主旨的既有貼文；郵件內容不同，確認後會更新原貼文。';
         }
         if(trialInfo){const matches=trialMatches(values.model,values.color);const notice=document.createElement('p');notice.className='trialAlert';notice.textContent=matches.length===1?'已辨識試做通知：確認匯入後自動關聯 MRC，啟動六項準備查核。':'已辨識試做通知：目前無唯一相符 MRC，匯入後保留待關聯警訊及六項查核。';row.querySelector('[data-confirm-mail]').before(notice);}
         row.querySelectorAll('[data-mail-thumb]').forEach(image => { const item = mail.attachments[Number(image.dataset.mailThumb)], url=URL.createObjectURL(paleoImageBlob(item)); image.onload=()=>URL.revokeObjectURL(url); image.src=url; });
         row.querySelectorAll('[data-mail-image]').forEach(button => button.onclick = () => paleoOpenImage(mail.attachments[Number(button.dataset.mailImage)]));
-        row.querySelector('[data-confirm-mail]').onclick = async () => {
+        const commitMail = async () => {
           const confirmButton = row.querySelector('[data-confirm-mail]');
+          matchedPost=findThread(mail)||matchedPost;
           const wasExisting = !!matchedPost;
           const field = name => row.querySelector('[data-field="' + name + '"]').value.trim();
           const title = field('subject'), model = field('model'), color = field('color'), owner = field('owner');
           if (!activeUser) return;
-          if (!(title || matchedPost?.title) || !(model || matchedPost?.model) || !(color || matchedPost?.color) || !(owner || matchedPost?.owner)) { row.querySelector('output').textContent = '請確認主旨、型體、配色與責任單位'; return; }
-          if (wasExisting && sameContent()) { row.querySelector('output').textContent = '此主旨與郵件內容已導入，內容沒有變更。'; confirmButton.disabled = true; return; }
-          const summary = row.querySelector('textarea').value.trim() || matchedPost?.body || '';
-          if (!summary) { row.querySelector('output').textContent = '請填寫問題摘要'; return; }
-          const receivedAt = mail.receivedAt || matchedPost?.mailReceivedAt || new Date().toISOString();
+          if (!(title || matchedPost?.title) || !(model || matchedPost?.model) || !(color || matchedPost?.color) || !(owner || matchedPost?.owner)) { confirmButton.disabled=false; row.querySelector('output').textContent = '請確認主旨、型體、配色與責任單位'; return; }
+          if (wasExisting && sameContent()) { row.querySelector('output').textContent = '此主旨與郵件內容已導入，內容沒有變更。'; confirmButton.disabled = true; finish(row); return; }
+          const summary = row.querySelector('textarea').value.trim() || mail.body || matchedPost?.body || '';
+          if (!summary) { confirmButton.disabled=false; row.querySelector('output').textContent = '請填寫問題摘要'; return; }
+          const receivedAt=mail.sentAt||'';
           const post = matchedPost || {id:'MAIL-' + crypto.randomUUID(), model, color, owner, title, body:summary, originalMail:mail.body,
             status:'progress', td:'待確認', factory:'待確認', season:'待確認', people:'待指定', stage:'待確認',
             launch:'待維護', due:'待確認', author:activeUser.name,
             photo:'尚未附照片', source:'Outlook MSG', comments:[],
-            mailAttachments:mail.attachments.map(({name,size,mime}) => ({name,size,mime}))};
-          const mentionedUsers = paleoMailMentionUsers(field('mentions'), await getMentionDirectory());
-          const mailDate = new Date(receivedAt);
-          Object.assign(post,{title:title||post.title,mailSubject:mail.subject||title||post.title,mailSubjectKey:titleKey,model:model||post.model,color:color||post.color,owner:owner||post.owner,body:summary,originalMail:mail.body,
-            mailHash:hash,mailMessageId:mail.messageId||post.mailMessageId||'',mailReceivedAt:receivedAt,
-            time:Number.isNaN(mailDate.getTime())?post.time:mailDate.toLocaleString(uiLang==='en'?'en-US':uiLang==='vi'?'vi-VN':'zh-TW',{timeZone:'Asia/Bangkok'})+' · Outlook MSG',
-            mentionedUsers,tagRefs:[...(post.tagRefs||[]).filter(ref=>ref.category!=='mail-mention')],
-            mailAttachments:[...(post.mailAttachments||[])]});
-          post.updatedAt=new Date().toISOString();
-          window.prepareTrialPost?.(post,mail);
-          if (!wasExisting) {
-            posts.unshift(post);
-            try { save(); } catch {
-              posts.shift();
-              row.querySelector('output').textContent = '無法儲存貼文，請確認瀏覽器儲存空間後重試。';
-              return;
-            }
-          }
-          matchedPost = post;
-          confirmButton.disabled = true;
-          const output = row.querySelector('output');
-          confirmButton.textContent='正在補入圖片…';
-          try {
-            if (!window.persistClassicPost || !window.uploadClassicMailImage) throw new Error('後端圖片儲存尚未就緒，貼文已建立，請重新整理後重試附件上傳。');
-            output.textContent = wasExisting ? '正在更新既有郵件貼文…' : mailLabel('正在儲存郵件圖片…','Saving email images…','Đang lưu ảnh trong email…');
+            mailAttachments:[],mailPendingHash:hash,mailMessageId:mail.messageId,mailHistory:[],
+            mentionedUsers:paleoMailMentionUsers(field('mentions'),await getMentionDirectory()),tagRefs:[]};
+          if(!wasExisting)window.prepareTrialPost?.(post,mail);
+          const output=row.querySelector('output');
+          confirmButton.disabled=true;
+          matchedPost=post;
+          if(!posts.includes(post)){
             await window.persistClassicPost(post);
-            if (!Array.isArray(post.mailAttachments)) post.mailAttachments=[];
-            const imageFiles = mail.attachments.map((item,index)=>({item,index})).filter(x=>x.item.data&&x.item.mime?.startsWith('image/'));
-            for (const {item,index} of imageFiles) {
-              const previous=post.mailAttachments.findIndex(file=>file.name===item.name&&file.attachmentId);
-              if(previous>=0)continue;
-              const stored = await window.uploadClassicMailImage(post.id,item);
-              const match=post.mailAttachments.findIndex(file=>file.name===item.name);
-              const metadata={name:item.name,size:item.size,mime:item.mime,attachmentId:stored.id};
-              if(match>=0)post.mailAttachments[match]=metadata;else post.mailAttachments.push(metadata);
-            }
-            await window.persistClassicPost(post);
-            const savedImages=post.mailAttachments.filter(item=>item.attachmentId&&/^image\//i.test(item.mime||''));
-            const missingImages=imageFiles.filter(({item})=>!post.mailAttachments.some(file=>file.name===item.name&&file.attachmentId));
-            if(missingImages.length)throw Error('尚有 '+missingImages.length+' 張圖片未寫入貼文，請按「重試未完成圖片」。');
-            save();
-            const gallery=document.createElement('section');gallery.className='mailImportedGallery';gallery.dataset.mailImportedGallery='1';
-            gallery.innerHTML='<strong>已附加圖片 · '+savedImages.length+' 張</strong><div>'+savedImages.map(item=>'<a href="../api/classic-attachments/'+encodeURIComponent(item.attachmentId)+'" target="_blank" rel="noopener"><img loading="lazy" src="../api/classic-attachments/'+encodeURIComponent(item.attachmentId)+'" alt="'+esc(item.name)+'"><span>'+esc(item.name)+'</span></a>').join('')+'</div>';
-            row.querySelector('[data-mail-imported-gallery]')?.remove();output.insertAdjacentElement('afterend',gallery);
-            gallery.querySelectorAll('img').forEach(image=>image.onerror=()=>{image.alt='圖片讀取失敗：'+image.alt;image.classList.add('mailImageLoadFailed')});
-            confirmButton.textContent='圖片已補入（'+savedImages.length+' 張）';
-            output.textContent = wasExisting ? '郵件內容已更新；原貼文、回覆與附件關聯已保留。' : mailLabel('貼文與圖片已建立','Post and images created','Đã tạo bài viết và hình ảnh');
-          } catch(error) {
-            try {if(post.mailAttachments?.some(item=>item.attachmentId)){await window.persistClassicPost(post);save()}}catch{}
-            output.textContent = (wasExisting?'郵件更新未完成：':'貼文建立未完成：') + error.message;
-            confirmButton.textContent='重試未完成圖片';
-            confirmButton.disabled = false;
+            posts.push(post);
           }
-          render();
+          const next=structuredClone(post);
+          next.mailAttachments ||= [];
+          for(const item of mail.attachments){
+            if(item.data&&next.mailAttachments.some(f=>f.contentHash===item.digest&&f.attachmentId))continue;
+            const file={name:item.name,size:item.size,mime:item.mime,contentHash:item.digest};
+            if(item.data){
+              const result=await window.uploadClassicMailImage(post.id,item);
+              if(!result?.id)throw Error('附件未完成');
+              file.attachmentId=result.id;
+            }else if(next.mailAttachments.some(f=>f.name===item.name&&f.size===item.size))continue;
+            next.mailAttachments.push(file);
+            post.mailAttachments=next.mailAttachments.slice();
+          }
+          const history=next.mailHistory ||= next.originalMail?[{body:next.originalMail,messageId:next.mailMessageId,hash:next.mailHash,sentAt:next.mailReceivedAt,operator:next.author}]:[];
+          const entry={body:mail.body,subject:mail.subject,messageId:mail.messageId,ids:mail.ids,hash,files:mail.files,senderName:mail.senderName,senderEmail:mail.senderEmail,sentAt:receivedAt,operator:activeUser.name};
+          const changed=history.length>0&&!history.some(m=>m.body===entry.body);
+          history.push(entry);
+          if((!next.mailLatest&&!next.mailReceivedAt)||Date.parse(receivedAt)>(Date.parse(next.mailReceivedAt)||0)){
+            next.mailLatest=entry;
+            next.mailReceivedAt=receivedAt;
+            next.time=receivedAt?new Date(receivedAt).toLocaleString('sv-SE',{timeZone:'Asia/Bangkok'}).replaceAll('-','/'):'—';
+            next.body=summary;
+            next.mailUpdated=changed;
+          }
+          next.mailHash=hash;
+          next.mailPendingHash='';
+          next.changeReason='Outlook MSG';
+          const saved=await window.persistClassicPost(next);
+          if(saved&&!saved.mailHistory?.some(m=>m.hash===hash))throw Error('郵件更新未獲確認');
+          Object.assign(post,next);
+          save();
+          output.textContent=mailLabel('匯入成功','Imported','Đã nhập');
+          finish(row);
         };
-        if(matchedPost&&!sameContent()&&mail.attachments.some(item=>item.data&&item.mime?.startsWith('image/'))){
-          row.querySelector('output').textContent='已找到原有貼文，正在自動補入郵件圖片…';
-          row.querySelector('[data-confirm-mail]').click();
-        }
+        const button=row.querySelector('[data-confirm-mail]');
+        button.onclick=()=>{
+          button.disabled=true;
+          queue=queue.then(commitMail).catch(error=>{row.querySelector('output').textContent=error.message;button.disabled=false;});
+          return queue;
+        };
       } catch (error) {
         row.textContent = file.name + ' · ' + error.message;
       }
     }
     form.querySelector('button[type="submit"]').disabled = false;
     fileInput.value = '';
+    if(files.length&&done.size===files.length)finish([...done][0]);
   };
 }
 const paleoModal = modal;

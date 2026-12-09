@@ -7,7 +7,10 @@ function canDelete(post) {
 }
 postHtml = post => {
   const isMail = !!post.mailHash || /outlook|e-?mail|郵件|郵件匯入|\.msg/i.test(String(post.source || '')) || String(post.id).startsWith('MAIL-');
-  let card = base(isMail ? {...post, body:''} : post);
+  const latest=post.mailLatest;
+  const sender=m=>[m?.senderName,m?.senderEmail!==m?.senderName?m?.senderEmail:''].filter(Boolean).join(' · ')||tr('寄件者未確認','Unknown sender','Chưa rõ người gửi');
+  const stamp=String(post.time||'').replace(/(?:\s*·\s*Outlook MSG)+$/i,'');
+  let card = base(isMail ? {...post, body:'',author:latest?sender(latest):post.author,time:stamp||'—',source:'Outlook MSG'+(post.mailUpdated?' · '+tr('已更新','Updated','Đã cập nhật'):'')} : post);
   if (isMail) {
     const body = String(post.originalMail || post.body || '');
     // Keep feed rendering independent of the optional mail importer script.
@@ -16,6 +19,8 @@ postHtml = post => {
       : String(post.body || body).replace(/\s+/g, ' ').trim().slice(0, 320);
     const mentionedUsers = Array.isArray(post.mentionedUsers) ? post.mentionedUsers : [];
     card = card.replace('<p></p>', () =>
+      '<div class="time">'+tr('由 ','Imported by ','Nhập bởi ')+esc(latest?.operator||post.author||'')+tr(' 匯入','','')+'</div>'+
+      ((post.mailHistory||[]).length>1?'<details><summary>'+tr('郵件歷程','Email history','Lịch sử thư')+'</summary>'+post.mailHistory.map(m=>'<div>'+esc(sender(m))+' · '+esc(m.sentAt||'')+'<pre>'+esc(m.body)+'</pre></div>').join('')+'</details>':'')+
       (preview ? '<div class="mailCardPreview">' + esc(preview) + '</div>' : '') +
       (mentionedUsers.length ? '<div class="mailMentionRefs">' + mentionedUsers.map(user => '<span class="tagToken">@' + esc(user.name || user.email) + '</span>').join(' ') + '</div>' : '') +
       (Array.isArray(post.mailAttachments) && post.mailAttachments.length ?

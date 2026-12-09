@@ -78,8 +78,8 @@ function readPaleoMsg(buffer) {
     return '';
   }
   const fields = children(root);
-  const messageTime = () => {
-    for (const code of ['0E060040', '00390040']) {
+  const messageTime = codes => {
+    for (const code of codes) {
       const entry = fields.find(item => item.name === '__substg1.0_' + code);
       if (!entry) continue;
       try {
@@ -92,7 +92,24 @@ function readPaleoMsg(buffer) {
     }
     return '';
   };
-  const receivedAt = messageTime();
+  const headers=property(fields,'007D').replace(/\r?\n[ \t]+/g,' ');
+  const header=key=>headers.split(/\r?\n/).find(line=>line.toLowerCase().startsWith(key+':'))?.slice(key.length+1).trim()||'';
+  const from=header('from');
+  const senderEmail=[property(fields,'5D01'),property(fields,'0C1F'),from].map(x=>x.match(/[^\s<>,";]+@[^\s<>,";]+/)?.[0]).find(Boolean)||'';
+  const senderName=property(fields,'0C1A')||from.replace(/<[^>]*>/g,'').replace(/^"|"$/g,'').trim();
+  const props=fields.find(e=>e.name==='__properties_version1.0');
+  function fixedTime(tag){
+    if(!props)return '';
+    const b=value(props), d=new DataView(b.buffer,b.byteOffset,b.byteLength);
+    for(let i=32;i+16<=b.length;i+=16)if(d.getUint32(i,true)===tag){
+      const ms=Number(d.getBigUint64(i+8,true)/10000n)-11644473600000;
+      if(ms>0&&ms<8640000000000000)return new Date(ms).toISOString();
+    }
+    return '';
+  }
+  const date=Date.parse(header('date'));
+  const sentAt=fixedTime(0x00390040)||messageTime(['00390040'])||(Number.isFinite(date)?new Date(date).toISOString():'');
+  const receivedAt=fixedTime(0x0E060040)||messageTime(['0E060040']);
   const attachments = fields.filter(e => e.name.startsWith('__attach_version1.0_')).map(e => {
     const items = children(e);
     const filename = property(items, '3707') || property(items, '3704');
@@ -112,6 +129,6 @@ function readPaleoMsg(buffer) {
     return { name, size, mime, data: data && mime.startsWith('image/') ? value(data) : null };
   });
   return { subject: property(fields, '0037'), body: property(fields, '1000'),
-    messageId: property(fields, '1035'), receivedAt, attachments,
+    messageId: property(fields, '1035')||header('message-id'), inReplyTo:property(fields,'1042')||header('in-reply-to'), references:property(fields,'1039')||header('references'), senderName,senderEmail,sentAt,receivedAt, attachments,
     photoNames: attachments.map(item => item.name).filter(name => /\.(png|jpe?g|gif|webp|bmp)$/i.test(name)) };
 }
