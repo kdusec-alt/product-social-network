@@ -95,8 +95,8 @@ function readPaleoMsg(buffer) {
   const headers=property(fields,'007D').replace(/\r?\n[ \t]+/g,' ');
   const header=key=>headers.split(/\r?\n/).find(line=>line.toLowerCase().startsWith(key+':'))?.slice(key.length+1).trim()||'';
   const from=header('from');
-  const senderEmail=[property(fields,'5D01'),property(fields,'0C1F'),from].map(x=>x.match(/[^\s<>,";]+@[^\s<>,";]+/)?.[0]).find(Boolean)||'';
-  const senderName=property(fields,'0C1A')||from.replace(/<[^>]*>/g,'').replace(/^"|"$/g,'').trim();
+  const senderEmail=[property(fields,'5D01'),property(fields,'0C1F'),from,property(fields,'5D02'),property(fields,'0065')].map(x=>x.match(/[^\s<>,";]+@[^\s<>,";]+/)?.[0]).find(Boolean)||'';
+  const senderName=property(fields,'0C1A')||property(fields,'0042')||from.replace(/<[^>]*>/g,'').replace(/^"|"$/g,'').trim();
   const props=fields.find(e=>e.name==='__properties_version1.0');
   function fixedTime(tag){
     if(!props)return '';
@@ -107,7 +107,8 @@ function readPaleoMsg(buffer) {
     }
     return '';
   }
-  const date=Date.parse(header('date'));
+  const rawDate=header('date');
+  const date=/(?:[+-]\d{2}:?\d{2}|GMT|UTC|Z)(?:\s*\([^)]*\))?$/i.test(rawDate)?Date.parse(rawDate):NaN;
   const sentAt=fixedTime(0x00390040)||messageTime(['00390040'])||(Number.isFinite(date)?new Date(date).toISOString():'');
   const receivedAt=fixedTime(0x0E060040)||messageTime(['0E060040']);
   const attachments = fields.filter(e => e.name.startsWith('__attach_version1.0_')).map(e => {

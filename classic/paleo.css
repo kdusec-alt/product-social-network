@@ -470,3 +470,10 @@ body[data-theme="light"] #checklistAdminArea .checklistUnits > button.active:act
 body[data-theme="dark"]:has(#paleoMailForm) #vpAccountWatermark {
   z-index: 31;
 }
+
+body[data-theme="dark"] :is(.mrcRadarCard,.mrcCheckWorkspace,.mrcDashMetric,.mrcRelatedUnits>div,.mrcRelatedComments,.mrcBrief,.mrcSimilar,.readyMasterGroup,.mrcCheckTools label,.mrcState){
+  background:#223246!important;color:#f1f5fb!important;border-color:#52677e!important;
+  --soft:#223246;--ink:#f1f5fb;--muted:#cbd8e7;--line:#52677e;
+}
+body[data-theme="dark"] .mrcState.ready{background:#14513e!important}
+body[data-theme="dark"] .mrcState.hold{background:#752c36!important}

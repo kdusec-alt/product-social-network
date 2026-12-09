@@ -194,14 +194,14 @@ function openMailImport() {
             next.mailAttachments.push(file);
             post.mailAttachments=next.mailAttachments.slice();
           }
-          const history=next.mailHistory ||= next.originalMail?[{body:next.originalMail,messageId:next.mailMessageId,hash:next.mailHash,sentAt:next.mailReceivedAt,operator:next.author}]:[];
+          const history=next.mailHistory ||= next.originalMail?[{body:next.originalMail,messageId:next.mailMessageId,hash:next.mailHash,legacyTime:next.mailReceivedAt,operator:next.author}]:[];
           const entry={body:mail.body,subject:mail.subject,messageId:mail.messageId,ids:mail.ids,hash,files:mail.files,senderName:mail.senderName,senderEmail:mail.senderEmail,sentAt:receivedAt,operator:activeUser.name};
           const changed=history.length>0&&!history.some(m=>m.body===entry.body);
           history.push(entry);
-          if((!next.mailLatest&&!next.mailReceivedAt)||Date.parse(receivedAt)>(Date.parse(next.mailReceivedAt)||0)){
+          if((!next.mailLatest&&receivedAt)||Date.parse(receivedAt)>(Date.parse(next.mailReceivedAt)||0)){
             next.mailLatest=entry;
             next.mailReceivedAt=receivedAt;
-            next.time=receivedAt?new Date(receivedAt).toLocaleString('sv-SE',{timeZone:'Asia/Bangkok'}).replaceAll('-','/'):'—';
+            next.time=receivedAt?new Date(receivedAt).toLocaleString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).replaceAll('-','/'):'—';
             next.body=summary;
             next.mailUpdated=changed;
           }

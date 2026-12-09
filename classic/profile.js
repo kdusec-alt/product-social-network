@@ -18,7 +18,7 @@
       const matched=window.classicAuthorProfiles?.get(postId);
       const post=posts.find(item=>item.id===postId);
       const own=post && (post.author===activeUser.name||post.author===activeUser.name+' · '+activeUser.unit);
-      const authorProfile=window.classicAuthorProfiles?.has(postId)?matched:(own?profile:null);
+      const authorProfile=card.querySelector("[data-msg-sender]")?null:window.classicAuthorProfiles?.has(postId)?matched:(own?profile:null);
       const avatar=card.querySelector('.postHead .avatar');
       if(avatar&&authorProfile?.avatar){const img=new Image();img.src=authorProfile.avatar;img.alt='';img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';avatar.replaceChildren(img)}
       if(authorProfile?.nickname){const author=card.querySelector('.postHead .person');if(author)author.textContent=authorProfile.nickname}
