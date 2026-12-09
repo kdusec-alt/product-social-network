@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 5262)
-Total output lines: 246
-
 function latestMailReply(body) {
   const text = String(body || '').replace(/\r\n?/g, '\n').trim();
   const boundary = /(?:^|\n|[ \t])(?:-{2,}\s*(?:Original Message|原始郵件)\s*-*|(?:寄件者|發件人|发件人|From|Từ)\s*[:：]|本電子郵件及其附件|本电子邮件及其附件|This e-mail, including|This email, including|Best\s*(?:&|and)?\s*Regards\b|Kind Regards\b|Trân trọng\b)|\n\s*>/i;
