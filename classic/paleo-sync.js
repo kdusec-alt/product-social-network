@@ -91,6 +91,22 @@
       const rows=await Promise.all([remote('projects'),remote('posts')]);
       detectMentions(rows[1]);
       const kinds=['projects','posts'];
+      // Only add newly received posts while the user is not editing. Existing
+      // posts still require the normal refresh so local changes are preserved.
+      const focused=document.activeElement;
+      const editing=!!document.querySelector('#modalBack.show') || !!focused?.matches('input,textarea,select,[contenteditable="true"]');
+      if(!applyChanges&&!editing){
+        const existingIds=new Set(posts.map(post=>post.id));
+        const added=rows[1].filter(record=>!known.posts.has(record.id)&&!existingIds.has(record.id));
+        if(added.length){
+          for(const record of added){
+            posts.push(record.data);
+            known.posts.set(record.id,JSON.stringify(record.data));
+            window.classicAuthorProfiles.set(record.id,record.authorProfile||null);
+          }
+          store('posts');render();
+        }
+      }
       const changed=kinds.some((kind,i)=>rows[i].length!==known[kind].size||
         rows[i].some(row=>known[kind].get(row.id)!==JSON.stringify(row.data)));
       updates.hidden=!changed;
@@ -123,5 +139,6 @@
   window.addEventListener('classicProjectsChanged',flush);
   start();setInterval(refresh,30000);
 })();
+
 
 

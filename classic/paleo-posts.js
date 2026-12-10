@@ -15,7 +15,9 @@ postHtml = post => {
 
   const sender=m=>[m?.senderName,m?.senderEmail!==m?.senderName?m?.senderEmail:''].filter(Boolean).join(' · ')||tr('寄件者未確認','Unknown sender','Chưa rõ người gửi');
   const stamp=local(latest?.sentAt)||String(post.time||'').replace(/(?:\s*·\s*Outlook MSG)+$/i,'');
-  let card = base(isMail ? {...post, body:'',author:sender(latest||post),time:stamp||'—',source:'Outlook MSG'+(updated?' · '+tr('已更新','Updated','Đã cập nhật'):'')} : post);
+  const displayCode=value=>String(value||'').trim().toUpperCase()==='ALL'?'待確認':value;
+  const displayTags=Array.isArray(post.tagRefs)?post.tagRefs.filter(tag=>!(String(tag?.marker||'#')==='#'&&String(tag?.name||'').trim().toUpperCase()==='ALL')):post.tagRefs;
+  let card = base(isMail ? {...post, model:displayCode(post.model),color:displayCode(post.color),tagRefs:displayTags, body:'',author:sender(latest||post),time:stamp||'—',source:'Outlook MSG'+(updated?' · '+tr('已更新','Updated','Đã cập nhật'):'')} : post);
   if (isMail) {
     card=card.replace('class="person"','class="person" data-msg-sender="1"');
     const body = String(post.originalMail || post.body || '');
@@ -158,3 +160,4 @@ $('#posts').addEventListener('click', async event => {
 });
 render();
 })();
+

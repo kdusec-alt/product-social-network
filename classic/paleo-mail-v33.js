@@ -24,11 +24,12 @@ function paleoClassify(mail) {
   const text = String(mail.subject || '') + '\n' + latestMailReply(mail.body);
   const normalized = text.toUpperCase();
   const available = [...entities, ...posts];
-  const hasCode = code => code && normalized.split(/[^A-Z0-9-]+/).includes(code.toUpperCase());
+  const usableCode = code => typeof code === 'string' && !!code.trim() && code.trim().toUpperCase() !== 'ALL';
+  const hasCode = code => usableCode(code) && normalized.split(/[^A-Z0-9-]+/).includes(code.trim().toUpperCase());
   const detectedColors = text.match(/\b[A-Z]{1,3}\d{4}-\d{3}\b/gi) || [];
   const colors = [...new Set([...available.map(x => x.color).filter(hasCode), ...detectedColors.map(x => x.toUpperCase())])];
   const detectedModels = text.match(/\b(?:SWBT|SOB|SWB|JDB|BBB|KDB|PN)[-–]?\d{3,4}(?:[-–]\d|MS|GS)?\b/gi) || [];
-  const models = [...new Set([...available.filter(x => hasCode(x.model) || colors.length === 1 && x.color === colors[0]).map(x => x.model).filter(Boolean), ...detectedModels.map(x => x.toUpperCase().replace('–','-'))])];
+  const models = [...new Set([...available.filter(x => hasCode(x.model) || colors.length === 1 && x.color === colors[0]).map(x => x.model).filter(usableCode), ...detectedModels.map(x => x.toUpperCase().replace('–','-'))])];
   const owners = [...new Set(entities.filter(x => x.kind === '單位' && (hasCode(x.name) || text.includes('@' + x.name))).map(x => x.name))];
   return { model: models.length === 1 ? models[0] : '', color: colors.length === 1 ? colors[0] : '',
     owner: owners.length === 1 ? owners[0] : '' };
@@ -162,6 +163,7 @@ function openMailImport() {
           const field = name => row.querySelector('[data-field="' + name + '"]').value.trim();
           const title = field('subject'), model = field('model'), color = field('color'), owner = field('owner');
           if (!activeUser) return;
+          if ([model || matchedPost?.model, color || matchedPost?.color].some(value => String(value || '').trim().toUpperCase() === 'ALL')) { confirmButton.disabled=false; row.querySelector('output').textContent = '型體與配色不能使用 ALL，請確認實際代碼'; return; }
           if (!(title || matchedPost?.title) || !(model || matchedPost?.model) || !(color || matchedPost?.color) || !(owner || matchedPost?.owner)) { confirmButton.disabled=false; row.querySelector('output').textContent = '請確認主旨、型體、配色與責任單位'; return; }
           if (wasExisting && sameContent()) { row.querySelector('output').textContent = '此主旨與郵件內容已導入，內容沒有變更。'; confirmButton.disabled = true; finish(row); return; }
           const summary = row.querySelector('textarea').value.trim() || mail.body || matchedPost?.body || '';
@@ -251,4 +253,5 @@ if (sideMailButton) {
 }
 
 })();
+
 

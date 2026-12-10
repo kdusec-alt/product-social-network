@@ -502,3 +502,14 @@ body[data-theme="dark"] #assignmentFields input{color:#e0e7ef!important}
 body[data-theme="dark"] #assignmentFields input::placeholder{color:#b7c5d4!important;opacity:1}
 body[data-theme="dark"] #assignmentFields input[type=date]{color-scheme:dark}
 @media(max-width:600px){#posts .actions{gap:0}#posts .actions>button{font-size:12px;padding:8px 2px}#posts .postActionMenu summary{padding:6px}}
+
+
+
+/* Keep the login card readable regardless of the previously selected theme. */
+body[data-theme] #loginGate .loginCard{background:#fff!important;color:#19324e!important}
+body[data-theme] #loginGate :is(.loginBrand,.loginBrand span,h1,label,small){color:#19324e!important}
+body[data-theme] #loginGate :is(input,select){background:#f5f8fc!important;color:#19324e!important;border:1px solid #b8c8d8!important}
+body[data-theme] #loginGate input::placeholder{color:#687b8f!important;opacity:1}
+body[data-theme] #loginGate #loginForm .primary{background:#155bb4!important;border-color:#155bb4!important;color:#fff!important}
+body[data-theme] #loginGate .ssoButton{background:#fff!important;border:1px solid #9db4ca!important;color:#174c82!important}
+body[data-theme] #loginGate .loginError{color:#a52329!important}
