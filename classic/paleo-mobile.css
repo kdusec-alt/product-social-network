@@ -1,0 +1,70 @@
+/* Mobile presentation only. Desktop geometry remains controlled by existing styles. */
+.pcnMobileNav,.pcnMobileMore{display:none}
+@media(max-width:768px){
+  html,body{max-width:100%;overflow-x:hidden}
+  body{padding-bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+  body .top{height:auto!important;min-height:0;padding:8px 10px!important;gap:6px;flex-wrap:wrap}
+  body .top .logo{min-width:0;flex:1 1 125px;white-space:normal}
+  body .top .pcnBrandText strong{font-size:13px;line-height:1.2}
+  body .top .pcnBrandText small{display:none}
+  body .top .logo::after{font-size:8px;padding:2px 4px}
+  body .top .brandMark{width:38px;height:34px}
+  body .topRight{margin-left:auto;gap:4px;min-width:0}
+  body .topRight button{min-width:36px;min-height:36px}
+  body .topRight #paleoLocalMail{width:38px;min-width:38px;max-width:38px;padding:0;font-size:0!important}
+  body .topRight #paleoLocalMail::before{font-size:20px!important}
+  body .topRight select{max-width:68px;padding:5px}
+  body .top .search{order:3;flex:1 0 100%;max-width:none;margin:0}
+  body .top .search input{width:100%;min-height:42px}
+  body .layout,body.feedCompact .layout,body.membersView .layout,body .layout.modelsMode,body .layout.meetingMode{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0 auto!important;padding:8px 8px 12px!important}
+  body.pcnMobileReady .layout>.side,body.pcnMobileReady .layout>.right{display:none!important}
+  body.pcnMobileReady #paleoMobile{display:none!important}
+  body .layout>.main,body #feedArea,body #posts,body .card,body .post,body .postBody{min-width:0;max-width:100%}
+  body .post{overflow:hidden}
+  body .postHead{display:flex;flex-wrap:wrap;gap:8px}
+  body .postHead .grow{min-width:0;overflow-wrap:anywhere}
+  body .postHeadRight{display:flex;flex-wrap:wrap;gap:4px}
+  body .post :is(h2,p,pre,.mailCardPreview,.mailCardDetails,.comment,.bubble){max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+  body .post pre{white-space:pre-wrap}
+  body #posts .actions{display:flex;gap:1px}
+  body #posts .actions>button{min-width:0;font-size:12px;white-space:normal}
+  body .reply{display:flex;min-width:0}
+  body .reply input{min-width:0;width:0;flex:1}
+  body #paleoFeedMode,body .tabs,body .kbFilters,body .checklistUnits{display:flex;flex-wrap:nowrap;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+  body :is(#paleoFeedMode,.tabs,.kbFilters,.checklistUnits)>button{flex:none;white-space:nowrap}
+  body .modalBack{padding:8px;align-items:center}
+  body .modalBack.show{z-index:120!important}
+  body .modalBack .modal{width:100%!important;max-width:100%!important;max-height:calc(100vh - 16px)!important;max-height:calc(100dvh - 16px)!important;margin:0!important;padding:15px;overflow:auto}
+  body .modal :is(input,textarea,select){max-width:100%;min-width:0;font-size:16px}
+  body .modal .grid2{grid-template-columns:minmax(0,1fr)}
+  body .modalActions{position:sticky;bottom:0;padding-top:8px;background:inherit}
+  body :is(.modelTableWrap,.checklistAdmin,.readyUnitPanel,.pdcEditor,.meetingArea){min-width:0;max-width:100%;overflow-x:auto}
+  body .readyWorkspace .readyItem{min-width:0!important;width:100%!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;overflow-wrap:anywhere}
+  body .readyWorkspace .readyItem>*{min-width:0;max-width:100%;grid-column:1/-1!important}
+  body .readyWorkspace .readyUnitPanel::before{display:none!important}
+  body .readyWorkspace .readyPanelHead{min-width:0!important}
+  body .readyWorkspace .readyItem>*{grid-row:auto!important}
+  body .readyWorkspace .readyItemEdit{display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+  body .readyWorkspace .readyItemEdit :is(select,input,textarea){grid-column:1!important;grid-row:auto!important;width:100%!important;min-width:0}
+  body .modelFilters{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+
+  body :is(.meetingToolbar,.pdcHeader,.pdcTools,.kbIntro,.readyHero){flex-wrap:wrap}
+  body :is(.meetingToolbar,.pdcTools) input,body :is(.meetingToolbar,.pdcTools) select{min-width:0;max-width:100%}
+  body #membersArea .memberIdentity{min-width:0}
+  body #chatPanel:not([hidden]){position:fixed!important;inset:0 0 calc(64px + env(safe-area-inset-bottom,0px))!important;width:100%!important;height:auto!important;max-height:none!important;border-radius:0!important;z-index:90}
+  body #chatThread{min-height:0;overflow:auto}
+  body #chatForm .chatEmojiGrid:not([hidden]){max-width:calc(100vw - 24px);max-height:min(340px,48vh);max-height:min(340px,48dvh)}
+  body .notifyPanel{position:fixed;top:64px;right:8px;left:8px;width:auto;max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px);overflow:auto}
+  .pcnMobileNav{position:fixed;z-index:80;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:5px 4px calc(5px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid #dbe4ed;box-shadow:0 -3px 14px #20364e16}
+  .pcnMobileNav button{min-width:0;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;border:0;border-radius:8px;background:transparent;color:#52677e}
+  .pcnMobileIcon{font-size:20px;line-height:1}
+  .pcnMobileLabel{font-size:10px;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+  .pcnMobileNav button[aria-current=page]{color:#155bb4;background:#e9f2ff}
+  .pcnMobileMore:not([hidden]){position:fixed;z-index:81;right:8px;bottom:calc(69px + env(safe-area-inset-bottom,0px));display:grid;gap:3px;min-width:180px;max-width:calc(100vw - 16px);padding:8px;border:1px solid #dbe4ed;border-radius:12px;background:#fff;box-shadow:0 5px 20px #162e4940}
+  .pcnMobileMore button{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;text-align:left;border:0;border-radius:8px;background:transparent;color:#263c52}
+  .pcnMobileMore .pcnMobileLabel{font-size:14px;text-align:left}
+  .loginGate:not(.hidden)~.pcnMobileNav,.loginGate:not(.hidden)~.pcnMobileMore{display:none!important}
+  body[data-theme=dark] .pcnMobileNav,body[data-theme=dark] .pcnMobileMore:not([hidden]){background:#1c2734!important;border-color:#40536b!important}
+  body[data-theme=dark] .pcnMobileNav button,body[data-theme=dark] .pcnMobileMore button{background:transparent!important;color:#dce7f3!important}
+  body[data-theme=dark] .pcnMobileNav button[aria-current=page]{background:#30445b!important;color:#fff!important}
+}
