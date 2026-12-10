@@ -221,10 +221,97 @@
   const picker=document.createElement('div');picker.className='chatEmojiGrid';picker.hidden=true;
   function icon(button,label,glyph){button.className='chatTool';button.textContent=glyph;button.title=label;button.setAttribute('aria-label',label)}
   const attach=control('',()=>photo.click());icon(attach,'選擇圖片','⊕');
-  const smile=control('',()=>{picker.hidden=!picker.hidden});icon(smile,'表情符號','☺');
-  for(const value of ['😊','👍','❤️','😂','🙏','🎉','✅','👀','💪','🙂','👏','👌']){
-    const b=document.createElement('button');b.type='button';b.textContent=value;b.onclick=()=>{field.setRangeText(value,field.selectionStart,field.selectionEnd,'end');picker.hidden=true;field.focus();updateSend()};picker.append(b);
+  const emojiGroups=[
+    {id:'faces',labels:['表情','Smileys','Cảm xúc'],icon:'😀',items:[
+      ['😀','grinning smile 開心 cười'],['😃','happy smile 笑 vui'],['😄','smile 笑 cười'],['😁','grin 開心 cười'],['😆','laugh 大笑 cười'],['😅','sweat smile 苦笑 cười'],['😂','joy 笑哭 cười'],['🤣','rolling laugh 大笑 cười'],['😊','blush 開心 vui'],['🙂','smile 微笑 cười'],
+      ['🙃','upside down 顛倒 ngược'],['😉','wink 眨眼 nháy mắt'],['😍','love 喜歡 yêu'],['🥰','love 喜愛 yêu'],['😘','kiss 親吻 hôn'],['😋','delicious 好吃 ngon'],['😎','cool 酷 ngầu'],['🤩','star eyes 崇拜 ngôi sao'],['🥳','party 慶祝 tiệc'],['🤔','thinking 思考 suy nghĩ'],
+      ['🤗','hug 擁抱 ôm'],['😐','neutral 平靜 bình thường'],['😏','smirk 得意 cười'],['😴','sleep 睡覺 ngủ'],['😢','sad 哭 buồn'],['😭','cry 大哭 khóc'],['😮','surprised 驚訝 ngạc nhiên'],['😱','shocked 震驚 sốc'],['😤','angry 生氣 giận'],['😷','mask 口罩 khẩu trang']]},
+    {id:'hands',labels:['手勢','Gestures','Cử chỉ'],icon:'👍',items:[
+      ['👍','thumbs up 讚 đồng ý'],['👎','thumbs down 倒讚 không'],['👌','okay 好 được'],['✌️','victory 勝利 chiến thắng'],['🤞','fingers crossed 祝福 may mắn'],['🤟','love 愛 yêu'],['🤘','rock 搖滾'],['🤙','call 打電話 gọi'],['👋','wave 你好 chào'],['🤚','raised hand 舉手 tay'],
+      ['✋','hand stop 停 dừng'],['🖐️','hand 手 bàn tay'],['🖖','vulcan 你好 chào'],['👏','clap 鼓掌 vỗ tay'],['🙌','celebrate 慶祝 ăn mừng'],['🫶','heart hands 愛 yêu'],['🤝','handshake 握手 bắt tay'],['🙏','thanks 謝謝 cảm ơn'],['💪','strong 加油 mạnh'],['👀','eyes 看 mắt'],
+      ['👈','left 左 trái'],['👉','right 右 phải'],['👆','up 上 trên'],['👇','down 下 dưới'],['☝️','one 一 một']]},
+    {id:'hearts',labels:['愛心','Hearts','Trái tim'],icon:'❤️',items:[
+      ['❤️','red heart 愛心 trái tim đỏ'],['🧡','orange heart 愛心 cam'],['💛','yellow heart 黃色 vàng'],['💚','green heart 綠色 xanh lá'],['💙','blue heart 藍色 xanh dương'],['💜','purple heart 紫色 tím'],['🖤','black heart 黑色 đen'],['🤍','white heart 白色 trắng'],['🤎','brown heart 棕色 nâu'],['💔','broken heart 心碎 tan vỡ'],
+      ['❣️','heart 愛心 trái tim'],['💕','hearts 愛心 trái tim'],['💞','hearts 愛心 trái tim'],['💓','heartbeat 心跳 nhịp tim'],['💗','growing heart 愛心 trái tim'],['💖','sparkling heart 愛心 trái tim'],['💘','love 愛情 tình yêu'],['💝','gift heart 禮物 quà'],['💟','heart 愛心 trái tim'],['💌','love letter 情書 thư']]},
+    {id:'celebration',labels:['慶祝','Celebration','Chúc mừng'],icon:'🎉',items:[
+      ['🎉','party 慶祝 chúc mừng'],['🎊','confetti 慶祝 chúc mừng'],['🎈','balloon 氣球 bóng bay'],['🎂','birthday 生日 sinh nhật'],['🍰','cake 蛋糕 bánh'],['🎁','gift 禮物 quà'],['🏆','trophy 冠軍 cúp'],['🥇','gold medal 金牌 huy chương'],['🥈','silver medal 銀牌'],['🥉','bronze medal 銅牌'],
+      ['⭐','star 星星 sao'],['🌟','star 星星 sao'],['✨','sparkles 閃亮 lấp lánh'],['🔥','fire 火 lửa'],['💯','hundred 滿分 trăm'],['🎯','target 目標 mục tiêu'],['🎵','music 音樂 nhạc'],['🎶','music 音樂 nhạc'],['🎤','microphone 麥克風'],['🎬','movie 電影 phim']]},
+    {id:'work',labels:['工作','Work','Công việc'],icon:'💼',items:[
+      ['💼','work briefcase 工作 công việc'],['📌','pin 釘選 ghim'],['📍','location 地點 vị trí'],['📎','attachment 附件 đính kèm'],['📁','folder 資料夾 thư mục'],['📂','open folder 資料夾'],['📄','document 文件 tài liệu'],['📝','memo 筆記 ghi chú'],['📋','clipboard 清單 danh sách'],['📅','calendar 日期 lịch'],
+      ['📆','calendar 行事曆 lịch'],['📊','chart 圖表 biểu đồ'],['📈','growth 上升 tăng'],['📉','decrease 下降 giảm'],['📣','announcement 公告 thông báo'],['📢','speaker 廣播 loa'],['🔔','notification 通知 thông báo'],['🔍','search 搜尋 tìm kiếm'],['🔧','wrench 工具 công cụ'],['⚙️','settings 設定 cài đặt'],
+      ['💡','idea 想法 ý tưởng'],['💻','computer 電腦 máy tính'],['📱','phone 手機 điện thoại'],['📷','camera 照片 ảnh'],['✉️','mail 郵件 thư']]},
+    {id:'symbols',labels:['符號','Symbols','Ký hiệu'],icon:'✅',items:[
+      ['✅','check 完成 hoàn thành'],['☑️','check 核取 kiểm tra'],['✔️','check 對 đúng'],['❌','cross 錯 sai'],['❎','cross 取消 hủy'],['⚠️','warning 警告 cảnh báo'],['🚨','alert 警報 cảnh báo'],['❗','important 重要 quan trọng'],['❓','question 問題 câu hỏi'],['‼️','important 重要'],
+      ['➕','plus 加 thêm'],['➖','minus 減 trừ'],['➡️','right 右 phải'],['⬅️','left 左 trái'],['⬆️','up 上 trên'],['⬇️','down 下 dưới'],['🔄','refresh 更新 làm mới'],['🔒','lock 鎖 khóa'],['🔓','unlock 解鎖'],['⏰','alarm 時間 giờ'],['⏳','waiting 等待 chờ'],['💬','message 訊息 tin nhắn']]},
+    {id:'nature',labels:['自然','Nature','Thiên nhiên'],icon:'🌿',items:[
+      ['🌸','flower 花 hoa'],['🌹','rose 玫瑰 hoa hồng'],['🌷','tulip 鬱金香'],['🌻','sunflower 向日葵'],['🌿','leaf 葉子 lá'],['🍀','clover 幸運 may mắn'],['🌱','seedling 發芽 cây'],['🌳','tree 樹 cây'],['☀️','sun 太陽 mặt trời'],['🌤️','sunny 晴 trời nắng'],
+      ['☁️','cloud 雲 mây'],['🌧️','rain 雨 mưa'],['🌈','rainbow 彩虹 cầu vồng'],['🌙','moon 月亮 mặt trăng'],['🐶','dog 狗 chó'],['🐱','cat 貓 mèo'],['🐼','panda 熊貓 gấu trúc'],['🐯','tiger 老虎 hổ'],['🦋','butterfly 蝴蝶 bướm'],['🌍','earth 地球 trái đất']]},
+    {id:'food',labels:['飲食','Food','Đồ ăn'],icon:'☕',items:[
+      ['☕','coffee 咖啡 cà phê'],['🫖','tea 茶 trà'],['🍵','tea 茶 trà'],['🥤','drink 飲料 nước'],['💧','water 水 nước'],['🍎','apple 蘋果 táo'],['🍊','orange 柳橙 cam'],['🍌','banana 香蕉 chuối'],['🍉','watermelon 西瓜 dưa hấu'],['🍇','grapes 葡萄 nho'],
+      ['🍓','strawberry 草莓 dâu'],['🍍','pineapple 鳳梨 dứa'],['🍚','rice 飯 cơm'],['🍜','noodle 麵 mì'],['🍲','food 餐點 món ăn'],['🥗','salad 沙拉'],['🍔','burger 漢堡'],['🍕','pizza 披薩'],['🍪','cookie 餅乾 bánh'],['🍫','chocolate 巧克力 sô cô la']]}
+  ];
+  const emojiCopy={
+    zh:{title:'表情符號',search:'搜尋表情',recent:'最近使用',empty:'沒有找到符合的表情',clear:'清除搜尋'},
+    en:{title:'Emoji',search:'Search emoji',recent:'Recently used',empty:'No matching emoji',clear:'Clear search'},
+    vi:{title:'Biểu tượng cảm xúc',search:'Tìm biểu tượng',recent:'Dùng gần đây',empty:'Không tìm thấy biểu tượng',clear:'Xóa tìm kiếm'}
+  };
+  const emojiText=()=>emojiCopy[uiLang]||emojiCopy.zh;
+  const emojiLang=()=>uiLang==='en'?1:uiLang==='vi'?2:0;
+  const emojiItems=emojiGroups.flatMap(group=>group.items.map(([value,keywords])=>({value,keywords,group})));
+  const emojiKey=()=> 'vp-chat-emoji-recent:'+(current?.id||'anonymous');
+  let emojiCategory='recent',emojiSearch='',emojiStart=0,emojiEnd=0;
+  function rememberEmojiSelection(){
+    if(typeof field.selectionStart==='number'){emojiStart=field.selectionStart;emojiEnd=field.selectionEnd}
   }
+  for(const event of ['select','keyup','click','input','blur'])field.addEventListener(event,rememberEmojiSelection);
+  function recentEmoji(){
+    try{const value=JSON.parse(localStorage.getItem(emojiKey())||'[]');return Array.isArray(value)?value.filter(x=>emojiItems.some(item=>item.value===x)).slice(0,24):[]}catch{return []}
+  }
+  function saveEmoji(value){
+    try{localStorage.setItem(emojiKey(),JSON.stringify([value,...recentEmoji().filter(x=>x!==value)].slice(0,24)))}catch{}
+  }
+  const emojiFold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();
+  function renderEmojiPicker(focusSearch=false){
+    const copy=emojiText(),active=emojiCategory,query=emojiFold(emojiSearch),recent=recentEmoji();
+    picker.replaceChildren();
+    const heading=document.createElement('div');heading.className='emojiHeading';heading.textContent=copy.title;
+    const search=document.createElement('input');search.type='search';search.className='emojiSearch';search.placeholder=copy.search;search.setAttribute('aria-label',copy.search);search.value=emojiSearch;
+    const categories=document.createElement('div');categories.className='emojiCategories';categories.setAttribute('role','tablist');
+    const options=[{id:'recent',icon:'◷',label:copy.recent},...emojiGroups.map(group=>({id:group.id,icon:group.icon,label:group.labels[emojiLang()]}))];
+    for(const option of options){
+      const tab=document.createElement('button');tab.type='button';tab.textContent=option.icon;tab.title=option.label;tab.setAttribute('aria-label',option.label);tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(!query&&active===option.id));
+      tab.onclick=()=>{emojiCategory=option.id;emojiSearch='';renderEmojiPicker()};categories.append(tab);
+    }
+    const content=document.createElement('div');content.className='emojiContent';
+    const label=document.createElement('div');label.className='emojiSectionLabel';
+    label.textContent=query?copy.search:(options.find(x=>x.id===active)?.label||copy.recent);
+    const grid=document.createElement('div');grid.className='emojiItems';
+    let rows=query?emojiItems.filter(item=>emojiFold(item.value+' '+item.keywords+' '+item.group.labels.join(' ')).includes(query)):
+      active==='recent'?recent.map(value=>emojiItems.find(item=>item.value===value)).filter(Boolean):emojiItems.filter(item=>item.group.id===active);
+    if(!rows.length){
+      const empty=document.createElement('p');empty.className='emojiEmpty';empty.textContent=query?copy.empty:copy.recent;content.append(label,empty);
+    }else{
+      for(const item of rows){
+        const b=document.createElement('button');b.type='button';b.textContent=item.value;b.title=item.keywords;b.setAttribute('aria-label',item.keywords);b.onclick=()=>{
+          const start=Math.min(emojiStart,field.value.length),end=Math.min(Math.max(emojiEnd,start),field.value.length);
+          field.focus();field.setRangeText(item.value,start,end,'end');rememberEmojiSelection();
+          field.dispatchEvent(new Event('input',{bubbles:true}));saveEmoji(item.value);picker.hidden=true;smile.setAttribute('aria-expanded','false');
+        };grid.append(b);
+      }
+      content.append(label,grid);
+    }
+    search.addEventListener('input',event=>{if(event.isComposing)return;emojiSearch=search.value;renderEmojiPicker(true)});
+    search.addEventListener('compositionend',()=>{emojiSearch=search.value;renderEmojiPicker(true)});
+    search.addEventListener('keydown',event=>{if(event.key==='Enter')event.preventDefault()});
+    picker.append(heading,search,categories,content);
+    if(focusSearch){search.focus();search.setSelectionRange(search.value.length,search.value.length)}
+  }
+  const smile=control('',()=>{
+    if(picker.hidden){rememberEmojiSelection();picker.hidden=false;emojiSearch='';if(!recentEmoji().length)emojiCategory='faces';renderEmojiPicker();smile.setAttribute('aria-expanded','true')}
+    else{picker.hidden=true;smile.setAttribute('aria-expanded','false');field.focus()}
+  });icon(smile,'表情符號','☺');
+  smile.setAttribute('aria-haspopup','dialog');smile.setAttribute('aria-expanded','false');picker.setAttribute('role','dialog');picker.setAttribute('aria-label','Emoji');
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!picker.hidden){picker.hidden=true;smile.setAttribute('aria-expanded','false');field.focus()}});
   function updateSend(){icon(send,text('send'),field.value.trim()||photo.files.length?'➤':'👍')}
   entry.append(field,smile);form.replaceChildren(photo,draft,attach,entry,send,picker);
   draft.className='chatDraft';field.addEventListener('input',updateSend);photo.addEventListener('change',updateSend);updateSend();
@@ -327,3 +414,4 @@
   ensureIdentity();
   setInterval(() => { if (current) { refreshPeople().catch(() => {}); refreshRecent().catch(() => {}); if (!$('#chatPanel').hidden) refreshThread(); } }, 5000);
 })();
+

@@ -513,3 +513,28 @@ body[data-theme] #loginGate input::placeholder{color:#687b8f!important;opacity:1
 body[data-theme] #loginGate #loginForm .primary{background:#155bb4!important;border-color:#155bb4!important;color:#fff!important}
 body[data-theme] #loginGate .ssoButton{background:#fff!important;border:1px solid #9db4ca!important;color:#174c82!important}
 body[data-theme] #loginGate .loginError{color:#a52329!important}
+
+
+
+/* Chat emoji selector */
+#chatForm .chatEmojiGrid:not([hidden]){display:flex;flex-direction:column;position:absolute;right:4px;bottom:calc(100% + 8px);width:min(350px,calc(100vw - 32px));height:min(340px,55dvh);padding:14px;gap:9px;border:1px solid #d9e2ec;border-radius:16px;background:#fff;box-shadow:0 8px 28px #112b4b30;z-index:30}
+#chatForm .emojiHeading{font-weight:700;font-size:15px;color:#172b42}
+#chatForm .emojiSearch{width:100%;min-height:36px;padding:7px 12px;border:1px solid #d9e2ec;border-radius:18px;background:#f3f6f9;color:#243b53;outline:none}
+#chatForm .emojiSearch:focus{border-color:#468ad8;box-shadow:0 0 0 2px #468ad833}
+#chatForm .emojiCategories{display:flex;gap:3px;overflow-x:auto;overflow-y:hidden;flex:none;scrollbar-width:thin}
+#chatForm .emojiCategories button{flex:none;width:34px;height:34px;border-radius:9px;padding:0;font-size:18px;line-height:1;background:transparent;border:0}
+#chatForm .emojiCategories button[aria-selected=true]{background:#e2efff}
+#chatForm .emojiContent{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;scrollbar-width:thin;flex:1}
+#chatForm .emojiSectionLabel{padding:2px 2px 6px;font-size:12px;font-weight:650;color:#617388}
+#chatForm .emojiItems{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+#chatForm .emojiItems button{width:100%;height:36px;padding:2px;border:0;border-radius:8px;font-size:23px;line-height:1;background:transparent}
+#chatForm .emojiItems button:hover,#chatForm .emojiCategories button:hover{background:#e9f2fc}
+#chatForm .emojiEmpty{margin:12px 2px;color:#617388;font-size:13px}
+body[data-theme=dark] #chatForm .chatEmojiGrid:not([hidden]){background:#202b38!important;border-color:#40536b!important}
+body[data-theme=dark] #chatForm .emojiSearch{background:#2c3b4e!important;color:#edf3fa!important;border-color:#53677d!important}
+body[data-theme=dark] #chatForm .emojiSearch::placeholder{color:#b7c6d8!important;opacity:1}
+body[data-theme=dark] #chatForm :is(.emojiCategories button,.emojiItems button){background:transparent!important}
+body[data-theme=dark] #chatForm .emojiCategories button[aria-selected=true]{background:#3a516a!important}
+body[data-theme=dark] #chatForm :is(.emojiCategories button,.emojiItems button):hover{background:#40536b!important}
+body[data-theme=dark] #chatForm :is(.emojiHeading,.emojiSectionLabel,.emojiEmpty){color:#dce7f3!important}
+@media(max-width:480px){#chatForm .chatEmojiGrid:not([hidden]){right:0;width:min(340px,calc(100vw - 28px));height:min(320px,50dvh);padding:11px}}
