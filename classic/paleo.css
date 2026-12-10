@@ -583,3 +583,24 @@ body[data-theme="dark"] .mailFullDialog header button:hover { background:#41617c
 body[data-theme="dark"] .mailFullDialog header button:focus-visible { outline-color:#9ed1ff; }
 body[data-theme="dark"] .mailFullDialog header button:disabled { background:#293440 !important; color:#a8b6c4 !important; border-color:#52606e; }
 body[data-theme="dark"] .mailFullDialog .mailCardDetails > div { background:#182635 !important; color:#e9f2fa !important; border-color:#50677c !important; }
+
+/* The global :is() expanded rule carries an ID's specificity; keep mail controls scoped above it. */
+body[data-theme] #posts .postBody .mailReadingAction { background-color:#eef4fa !important; color:#164f85 !important; border-color:#c8d9ea !important; }
+body[data-theme] #posts .postBody .mailReadingAction:not(:disabled):hover { background-color:#d9eafb !important; }
+body[data-theme] #posts .postBody .mailReadingAction:not(:disabled)[aria-expanded="true"] { background-color:#cfe3f7 !important; color:#123e68 !important; }
+body[data-theme] #posts .postBody .mailReadingAction:not(:disabled)[aria-expanded="true"]:hover { background-color:#bad7f2 !important; }
+body[data-theme] #posts .postBody .mailReadingAction:not(:disabled):active { background-color:#bad7f2 !important; }
+body[data-theme] #posts .postBody .mailReadingAction:not(:disabled)[aria-expanded="true"]:active { background-color:#a8c9ea !important; }
+body[data-theme] #posts .postBody .mailReadingAction:focus-visible { outline:3px solid #1769aa !important; outline-offset:2px; }
+body[data-theme] #posts .postBody .mailReadingAction:disabled { background-color:#e8edf2 !important; color:#526375 !important; border-color:#bac8d6 !important; opacity:1; }
+body[data-theme="dark"] #posts .postBody .mailReadingAction { background-color:#263b50 !important; color:#e1efff !important; border-color:#536e89 !important; }
+body[data-theme="dark"] #posts .postBody .mailReadingAction:not(:disabled):hover { background-color:#385674 !important; }
+body[data-theme="dark"] #posts .postBody .mailReadingAction:not(:disabled)[aria-expanded="true"] { background-color:#355c7c !important; color:#fff !important; border-color:#83b4df !important; }
+body[data-theme="dark"] #posts .postBody .mailReadingAction:not(:disabled)[aria-expanded="true"]:hover { background-color:#416c90 !important; }
+body[data-theme="dark"] #posts .postBody .mailReadingAction:not(:disabled):active { background-color:#416c90 !important; }
+body[data-theme="dark"] #posts .postBody .mailReadingAction:not(:disabled)[aria-expanded="true"]:active { background-color:#4b789e !important; }
+body[data-theme="dark"] #posts .postBody .mailReadingAction:focus-visible { outline-color:#9ed1ff !important; }
+body[data-theme="dark"] #posts .postBody .mailReadingAction:disabled { background-color:#293b4c !important; color:#b9c9d8 !important; border-color:#526a80 !important; opacity:1; }
+body[data-theme] #posts .postBody .mailReadingAction > span { color:inherit !important; }
+body[data-theme="dark"] #posts .postBody .mailReadingHistory { background-color:#253545 !important; border-color:#50677c !important; color:#e0e7ef !important; }
+body[data-theme="dark"] #posts .postBody .mailReadingHistory pre { background-color:transparent !important; color:inherit !important; }
