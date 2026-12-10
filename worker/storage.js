@@ -49,12 +49,13 @@ export async function databaseSize(db) {
 
 export function createD1Bucket(db) {
   return {
+    conditionalSql:true,
     async get(key) {
       await initialize(db);
       const row=await db.prepare('SELECT value,metadata,size FROM storage_objects WHERE key=?').bind(key).first();
       if(!row)return null;
       const bytes=bytesOf(row.value);
-      return {body:bytes,size:bytes.byteLength,httpMetadata:JSON.parse(row.metadata),
+      return {snapshot:bytes,body:bytes,size:bytes.byteLength,httpMetadata:JSON.parse(row.metadata),
         text:async()=>new TextDecoder().decode(bytes),
         arrayBuffer:async()=>bytes.slice().buffer};
     },
@@ -68,6 +69,15 @@ export function createD1Bucket(db) {
       if(databaseBytes!==null&&databaseBytes>=DB_WRITE_GUARD)throw new StorageError('測試資料庫已達 400 MiB 寫入保護線，請先匯出並清理資料',507);
       const size=bytes.byteLength+new TextEncoder().encode(key+metadata).length;
       try {
+        if('expected' in options){
+          const args=[bytes.slice().buffer,metadata,size,new Date().toISOString(),key];
+          const result=options.expected===null
+            ? await db.prepare('INSERT INTO storage_objects(value,metadata,size,updated_at,key) VALUES(?,?,?,?,?) ON CONFLICT(key) DO NOTHING').bind(...args).run()
+            : await db.prepare('UPDATE storage_objects SET value=?,metadata=?,size=?,updated_at=? WHERE key=? AND value=?').bind(...args,options.expected.slice().buffer).run();
+          const count=result.meta?.changes??result.changes;
+          if(count!==0&&count!==1)throw new StorageError('無法確認貼文寫入',503);
+          return count===1;
+        }
         await db.prepare(`INSERT INTO storage_objects(key,value,metadata,size,updated_at) VALUES(?,?,?,?,?)
           ON CONFLICT(key) DO UPDATE SET value=excluded.value,metadata=excluded.metadata,size=excluded.size,updated_at=excluded.updated_at`)
           .bind(key,bytes.slice().buffer,metadata,size,new Date().toISOString()).run();

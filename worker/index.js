@@ -56,7 +56,14 @@ async function recordClassicRevision(env,user,kind,entityId,before,after,reason)
   do{const page=await env.BUCKET.list({prefix,limit:1000,...(cursor?{cursor}:{})});revision+=(page.objects||[]).length;cursor=page.truncated?page.cursor:undefined}while(cursor);
   revision++;const editedAt=now(),key=prefix+String(revision).padStart(6,'0')+'.json';
   const record={id:id(),kind,entityId,revision,editor:user.display_name,editorId:user.id,reason:s(reason,500)||'流程更新',editedAt,before,after};
-  await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});
+  if(kind==='posts'){
+    for(let attempt=0;attempt<5;attempt++){
+      record.revision=revision;
+      if(await savePost(env.BUCKET,prefix+String(revision).padStart(6,'0')+'.json',null,record))break;
+      if(attempt===4)throw new StorageError('貼文已儲存，但版本歷程寫入衝突',409);
+      revision++;
+    }
+  }else await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});
   await audit(env,user,'revision','classic_'+kind,entityId,{revision,reason:record.reason});
   return record;
 }
@@ -318,7 +325,7 @@ async function handleApi(request,env,url) {
       trialItem.evidence.push({attachmentId,name,mime,size:data.byteLength,uploadedAt,uploadedBy:user.display_name,uploadedById:user.id});
       postRecord.data.trialReadiness.revision=(postRecord.data.trialReadiness.revision||0)+1;
       postRecord.updatedAt=uploadedAt;
-      await env.BUCKET.put(`classic/posts/${postId}.json`,JSON.stringify(postRecord),{httpMetadata:{contentType:'application/json'}});
+      if(!await savePost(env.BUCKET,`classic/posts/${postId}.json`,postObject,postRecord))return err('貼文已變更，請重新整理後重試',409);
       await audit(env,user,'trial_evidence','classic_post',postId,{itemId:trialItemId,attachmentId,name,mime,size:data.byteLength,revision:postRecord.data.trialReadiness.revision});
     }
     await audit(env,user,'create','classic_attachment',attachmentId,{postId,name,mime,size:data.byteLength});
@@ -356,7 +363,7 @@ async function handleApi(request,env,url) {
       Object.assign(item,{status:d.status,note,updatedAt:now(),updatedBy:user.display_name,updatedById:user.id});
     }
     trial.revision++;record.updatedAt=now();
-    await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});
+    if(!await savePost(env.BUCKET,key,stored,record))return err('貼文已變更，請重新整理後重試',409);
     await audit(env,user,'trial_readiness','classic_post',record.id,{itemId:d.itemId,readinessId:d.readinessId,status:d.status,revision:trial.revision});
     return json(record);
   }
@@ -372,8 +379,11 @@ async function handleApi(request,env,url) {
   }
   const classicPath=path.match(/^\/api\/classic-state\/(posts|projects)\/([a-zA-Z0-9_-]+)$/);
   if(classicPath && ['PUT','DELETE'].includes(method)) {
-    const [,kind,entityId]=classicPath,key=`classic/${kind}/${entityId}.json`,stored=await env.BUCKET.get(key);
-    let previous=null;if(stored)try{previous=JSON.parse(await stored.text())}catch{}
+    const [,kind,entityId]=classicPath,key=`classic/${kind}/${entityId}.json`;
+    let raw,base;
+    for(let attempt=0;attempt<5;attempt++){
+    const stored=await env.BUCKET.get(key);
+    let previous=null;if(stored)try{previous=JSON.parse(await stored.text())}catch{return err('無法讀取既有資料',409)}
     if(method==='DELETE') {
       if(kind!=='posts'||!previous||previous.deleted)return err('找不到貼文',404);
       if(previous.actorId!==user.id&&user.role!=='admin')return err('只有發文者或管理者可撤下',403);
@@ -382,13 +392,14 @@ async function handleApi(request,env,url) {
       if(before.withdrawn)return json({ok:true,withdrawn:true});
       const after={...before,withdrawn:true,withdrawalReason:reason,withdrawnAt:now(),withdrawnBy:user.display_name};
       const updated={...previous,data:after,updatedAt:now()};
-      await env.BUCKET.put(key,JSON.stringify(updated),{httpMetadata:{contentType:'application/json'}});
+      if(!await savePost(env.BUCKET,key,stored,updated))return err('貼文已變更，請重新整理後重試',409);
       await recordClassicRevision(env,user,'posts',entityId,before,after,reason);
       await audit(env,user,'withdraw','classic_post',entityId,{reason});return json({ok:true,withdrawn:true});
     }
-    const raw=await readRequestBytes(request,9*1024*1024);
+    raw??=await readRequestBytes(request,9*1024*1024);
     let entry;try{entry=JSON.parse(new TextDecoder().decode(raw))}catch{return err('資料格式不正確')}
     if(!entry||entry.id!==entityId||typeof entry!=='object')return err('資料編號不一致');
+    if(attempt&&!previous)return err('貼文已變更',409);
     if(previous?.deleted)return err('此資料已刪除',409);
     const changeReason=s(entry.changeReason,500);delete entry.changeReason;
     if(previous&&kind==='posts'){
@@ -400,7 +411,8 @@ async function handleApi(request,env,url) {
       }
       const contentFields=['title','body','model','color','tagRefs','department','category4m'];
       const contentChanged=contentFields.some(field=>JSON.stringify(previous.data?.[field]??null)!==JSON.stringify(entry[field]??null));
-      if(contentChanged&&!changeReason)return err('編輯貼文必須填寫修改原因，原始內容會保留在版本歷程。');
+      if(contentChanged&&!changeReason&&previous.data.mailLatest&&entry.mailHistory&&contentFields.filter(f=>f!=='body').every(f=>JSON.stringify(previous.data[f]??null)===JSON.stringify(entry[f]??null)))entry.body=previous.data.body;
+      else if(contentChanged&&!changeReason)return err('編輯貼文必須填寫修改原因，原始內容會保留在版本歷程。');
       if(previous.data?.withdrawn&&!entry.withdrawn&&user.role!=='admin')return err('已撤下貼文僅管理者可恢復',403);
       if(previous.data?.withdrawn&&!entry.withdrawn&&!changeReason)return err('恢復貼文必須填寫原因');
       if(previous.data?.withdrawn&&!entry.withdrawn){entry.restoredAt=now();entry.restoredBy=user.display_name}
@@ -430,9 +442,7 @@ async function handleApi(request,env,url) {
       }
     }
     if(kind==='posts'&&previous&&previous.actorId!==user.id&&user.role!=='admin') {
-      const existing=previous.data,oldComments=existing.comments||[],incoming=entry.comments||[];
-      const added=incoming.filter(comment=>!oldComments.some(row=>row.name===comment.name&&row.time===comment.time&&row.text===comment.text));
-      data={...existing,comments:[...oldComments,...added]};
+      data={...previous.data,comments:entry.comments||[]};
     }
     // Whole-post saves must never overwrite checklist updates from another department.
     if(kind==='posts'&&previous?.data?.trialReadiness){
@@ -448,16 +458,30 @@ async function handleApi(request,env,url) {
       }
       data.readinessId=matches.length===1?matches[0]:null;
     }
+    if(kind==='posts'&&previous){
+      const old=previous.data;
+      if(attempt&&(!base||base.actorId!==previous.actorId))return err('貼文已變更，請重新整理',409);
+      const combined=mergePost(old,data,base?.data);
+      if(!combined)return err('貼文內容衝突，請重新整理後重試',409);
+      data=combined;
+      if(JSON.stringify(old)===JSON.stringify(data))return json(previous);
+      if(data.withdrawn&&!old.withdrawn){data.withdrawnAt=now();data.withdrawnBy=user.display_name}
+    }
+    if(!attempt)base=previous;
     const record={id:entityId,data,actorId:previous?.actorId||user.id,updatedAt:now()};
-    await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});
+    if(kind==='posts'){
+      if(!await savePost(env.BUCKET,key,stored,record))continue;
+    }else await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});
     if(previous&&JSON.stringify(previous.data)!==JSON.stringify(data)){
       const reason=changeReason||(data.withdrawn&&!previous.data?.withdrawn?data.withdrawalReason:'')||(kind==='projects'?'MRC 工作流程更新':'工作流程回報更新');
-      if(kind==='posts'&&data.withdrawn&&!previous.data?.withdrawn){data.withdrawnAt=now();data.withdrawnBy=user.display_name;record.data=data;await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}})}
+
       await recordClassicRevision(env,user,kind,entityId,previous.data||{},data,reason);
       if(data.withdrawn&&!previous.data?.withdrawn)await audit(env,user,'withdraw','classic_post',entityId,{reason});
     }
     await audit(env,user,previous?'update':'create',kind==='posts'?'classic_post':'classic_project',entityId);
     return json(record);
+    }
+    return err('貼文持續發生寫入衝突，未儲存，請重新整理後重試',409);
   }
   if(path==='/api/checklist-templates' && method==='GET') {
     const templates=JSON.parse(JSON.stringify(readinessTemplates));
@@ -735,3 +759,51 @@ export default {async fetch(request,env) {
   }
 }};
 
+
+async function savePost(bucket,key,stored,record){
+  const options={httpMetadata:{contentType:'application/json'}};
+  if(bucket.conditionalSql){
+    options.expected=stored?stored.snapshot:null;
+    return bucket.put(key,JSON.stringify(record),options);
+  }
+  if(stored&&!stored.etag)throw new StorageError('無法確認貼文版本',503);
+  options.onlyIf=stored?{etagMatches:stored.etag}:new Headers({'If-None-Match':'*'});
+  const result=await bucket.put(key,JSON.stringify(record),options);
+  if(result===null)return false;
+  if(!result?.etag)throw new StorageError('無法確認貼文儲存結果',503);
+  return true;
+}
+
+function mergePost(old,incoming,base){
+  const out={...old,...incoming};
+  const sets={
+    comments:x=>x.id||JSON.stringify(x),
+    mailHistory:x=>x.hash||JSON.stringify(x),
+    mailAttachments:x=>x.contentHash||x.attachmentId||JSON.stringify(x),
+    attachments:x=>x.attachmentId||x.id||JSON.stringify(x)
+  };
+  const latest=['mailLatest','mailReceivedAt','mailHash','mailUpdated','time','body'];
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  for(const [field,key] of Object.entries(sets)){
+    if(!Array.isArray(old[field])&&!Array.isArray(incoming[field]))continue;
+    const rows=[...(old[field]||[])], seen=new Map(rows.map(x=>[key(x),x]));
+    for(const row of incoming[field]||[]){
+      const id=key(row);
+      if(!seen.has(id)){rows.push(row);seen.set(id,row)}
+      else if(field==='comments'&&!same(row,seen.get(id)))return null;
+    }
+    out[field]=rows;
+  }
+  if(old.originalMail)out.originalMail=old.originalMail;
+  const mail=!!old.mailLatest;
+  if(mail&&(!incoming.mailLatest||!same(old.mailLatest,incoming.mailLatest)||incoming.mailHash!==old.mailHash)&&
+     !(Date.parse(incoming.mailLatest?.sentAt)>(Date.parse(old.mailLatest.sentAt)||0))){
+    for(const k of latest)out[k]=old[k];
+  }
+  if(base)for(const k of Object.keys(out)){
+    if(Object.hasOwn(sets,k)||(mail&&latest.includes(k))||same(old[k],base[k]))continue;
+    if(same(incoming[k],base[k]))out[k]=old[k];
+    else if(!same(old[k],out[k]))return null;
+  }
+  return out;
+}

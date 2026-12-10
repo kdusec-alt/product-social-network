@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import {DatabaseSync} from 'node:sqlite';import app from '../dist/server/index.js';
 const db=new DatabaseSync(':memory:');db.exec(fs.readFileSync('drizzle/0000_paleonet.sql','utf8'));db.exec(fs.readFileSync('drizzle/0001_demo_sessions.sql','utf8'));db.exec(fs.readFileSync('drizzle/0002_direct_messages.sql','utf8'));
 const DB={prepare(sql){let args=[];return {bind(...values){args=values.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v);return this},first:async()=>db.prepare(sql).get(...args)||null,all:async()=>({results:db.prepare(sql).all(...args)}),run:async()=>db.prepare(sql).run(...args)}} ,async batch(statements){db.exec('BEGIN');try{const result=[];for(const stmt of statements)result.push(await stmt.all());db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}}};
-const objects=new Map();const BUCKET={async put(key,value){objects.set(key,String(value))},async get(key){return objects.has(key)?{text:async()=>objects.get(key)}:null},async list({prefix}){return{objects:[...objects.keys()].filter(key=>key.startsWith(prefix)).map(key=>({key}))}}};const testPassword=crypto.randomUUID();const env={TRUST_SITES_HEADERS:'true',DB,...(process.env.TEST_D1_STORAGE?{}:{BUCKET}),OWNER_EMAIL:'owner@example.invalid',DEMO_PASSWORD:testPassword,DEMO_PROFILES_JSON:JSON.stringify({demo:['Demo User','PM','admin']})};
+const objects=new Map();const versions=new Map();
+const BUCKET={async put(key,value,{onlyIf}={}){
+  if(onlyIf instanceof Headers ? onlyIf.get('If-None-Match')==='*'&&objects.has(key) : onlyIf&&onlyIf.etagMatches!==versions.get(key))return null;
+  const etag=crypto.randomUUID();objects.set(key,String(value));versions.set(key,etag);return {etag};
+},async get(key){const value=objects.get(key);return objects.has(key)?{etag:versions.get(key),text:async()=>value}:null},async list({prefix}){return{objects:[...objects.keys()].filter(key=>key.startsWith(prefix)).map(key=>({key}))}}};const testPassword=crypto.randomUUID();const env={TRUST_SITES_HEADERS:'true',DB,...(process.env.TEST_D1_STORAGE?{}:{BUCKET}),OWNER_EMAIL:'owner@example.invalid',DEMO_PASSWORD:testPassword,DEMO_PROFILES_JSON:JSON.stringify({demo:['Demo User','PM','admin']})};
 async function req(path,uid,email,method='GET',data){const headers=new Headers({'oai-authenticated-user-id':uid,'oai-authenticated-user-email':email,'origin':'https://test.example'});if(data)headers.set('content-type','application/json');const r=await app.fetch(new Request('https://test.example'+path,{method,headers,body:data?JSON.stringify(data):undefined}),env);let result=await r.text();try{result=JSON.parse(result)}catch{};return{status:r.status,data:result}}
 let r=await req('/api/me','owner-id','owner@example.invalid');assert.equal(r.status,200);assert.equal(r.data.user.role,'admin');
 const absentOrigin=await app.fetch(new Request('https://test.example/api/models',{method:'POST',headers:{'oai-authenticated-user-id':'owner-id','oai-authenticated-user-email':'owner@example.invalid','content-type':'application/json'},body:'{}'}),env);assert.equal(absentOrigin.status,403,'unsafe request without Origin must be rejected');
@@ -82,3 +86,12 @@ const invalidClose=JSON.parse(JSON.stringify(revisedMeeting));invalidClose.id='M
 assert.equal((await req('/api/mrc-records','owner-id','owner@example.invalid','POST',invalidClose)).status,400,'Action closure requires evidence');
 console.log('Meeting mode passed: Ready gate, MRC-linked record, reviewed publication, immutable revision and closure evidence');
 console.log('Trial readiness passed: exact/ambiguous matching, mandatory evidence, ACL, stale revision and whole-post preservation');
+
+const racePath='/api/classic-state/posts/RACE-1';
+const racePost={...shared,id:'RACE-1',mailHistory:[],mailAttachments:[]};
+const writeRace=data=>req(racePath,'owner-id','owner@example.invalid','PUT',data);
+assert.equal((await writeRace(racePost)).status,200);
+const updates=['one','two'].map(hash=>({...racePost,comments:[{name:'Demo User',time:'1',text:hash}],mailHistory:[{hash}],mailAttachments:[{attachmentId:hash}]}));
+for(const result of await Promise.all(updates.map(writeRace)))assert.equal(result.status,200);
+const replay=await writeRace(updates[0]);
+for(const field of ['comments','mailHistory','mailAttachments'])assert.equal(replay.data.data[field].length,2);
