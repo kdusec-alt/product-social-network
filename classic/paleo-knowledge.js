@@ -181,12 +181,12 @@
   function matchingKeyMarks(postId, comments) {
     return (comments||[]).map(comment=>({comment,rows:markMatches(postId,comment)})).filter(x=>x.rows.length);
   }
-  function renderPostEvent(event,showTitle=true) {
+  function renderPostEvent(event,showTitle=true,identityHit=false) {
     const post=event.post,comments=Array.isArray(post.comments)?post.comments:[],q=searchText.trim().toLocaleLowerCase();
-    const displayed=comments.filter(comment=>!q||[commentName(comment),commentTime(comment),commentText(comment)].join(' ').toLocaleLowerCase().includes(q));
+    const displayed=comments.filter(comment=>!q||identityHit||[commentName(comment),commentTime(comment),commentText(comment)].join(' ').toLocaleLowerCase().includes(q));
     const hasCommentHit=displayed.length>0;
-    if(q&&!eventMatchesQuery(event,q)&&!hasCommentHit)return '';
-    const titleHit=!q||[post.title,post.body,post.author,post.source].join(' ').toLocaleLowerCase().includes(q);
+    if(q&&!identityHit&&!eventMatchesQuery(event,q)&&!hasCommentHit)return '';
+    const titleHit=!q||identityHit||[post.title,post.body,post.author,post.source].join(' ').toLocaleLowerCase().includes(q);
     return `<article class="kbEvent kbPostEvent"><div class="kbEventTop"><span class="kbPhase ${event.phase}">${escHtml(phaseName(event.phase))}</span><span class="kbEventDate">${escHtml(event.at)}</span></div>${showTitle?'<h3>'+escHtml(post.title||t('wallLabel'))+'</h3>':''}<div class="kbMeta">${escHtml(post.author||'')} · ${escHtml(post.source||'')}</div>${post.body&&(!q||titleHit)?`<p class="kbText">${escHtml(post.body)}</p>`:''}${post.stage||post.owner?`<div class="kbMeta">${escHtml(post.owner||'')} ${post.owner&&post.stage?'·':''} ${escHtml(post.stage||'')}</div>`:''}${displayed.length?`<div class="kbReplies"><div class="kbSectionLabel">${t('replies')} · ${comments.length}</div>${displayed.map(comment=>renderComment(post,comment)).join('')}</div>`:''}<button class="kbSourceButton" type="button" data-kb-open-post="${escHtml(post.id)}">${t('original')}</button></article>`;
   }
   function renderComment(post,comment) {
@@ -207,7 +207,9 @@
       if(!threads.has(key))threads.set(key,[]);
       threads.get(key).push(event);
     }
-    const postRows=Array.from(threads.values(),thread=>thread.map((event,i)=>renderPostEvent(event,i===0)).join('')).join('');
+    const q=searchText.trim().toLocaleLowerCase();
+    const identityHit=!!q&&(product.model.toLocaleLowerCase().includes(q)||product.color.toLocaleLowerCase().includes(q));
+    const postRows=Array.from(threads.values(),thread=>thread.map((event,i)=>renderPostEvent(event,i===0,identityHit)).join('')).join('');
     const mrcRows=events.filter(event=>event.kind==='mrc').map(renderMrcEvent).filter(Boolean).join('');
     const mrcOpen=searchText.trim()?' open':'';
     const done=product.items.filter(item=>['done','na'].includes(item.status)).length;
@@ -274,4 +276,5 @@
   window.addEventListener('classicProjectsChanged',()=>{if(view==='knowledge')draw()});
   window.addEventListener('storage',event=>{if(['mrcDemoPosts','mrcReadinessProjects'].includes(event.key)&&view==='knowledge')draw()});
 })();
+
 

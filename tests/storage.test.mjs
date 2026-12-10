@@ -4,8 +4,17 @@ import {createD1Bucket,FILE_LIMIT,OBJECT_BUDGET} from '../worker/storage.js';
 import app from '../dist/server/index.js';
 const db=new DatabaseSync(':memory:');
 for(const f of ['0000_paleonet.sql','0001_demo_sessions.sql','0002_direct_messages.sql'])db.exec((await import('node:fs')).readFileSync('drizzle/'+f,'utf8'));
-const DB={prepare(sql){let args=[];return {bind(...v){args=v.map(x=>x instanceof ArrayBuffer?new Uint8Array(x):x);return this},first:async()=>db.prepare(sql).get(...args)||null,all:async()=>({results:db.prepare(sql).all(...args)}),run:async()=>db.prepare(sql).run(...args)}},async batch(stmts){db.exec('BEGIN');try{const r=[];for(const s of stmts)r.push(await s.all());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}};
+let lastChanges=0;
+const DB={prepare(sql){let args=[];return {bind(...v){args=v.map(x=>x instanceof ArrayBuffer?new Uint8Array(x):x);return this},first:async()=>db.prepare(sql).get(...args)||null,all:async()=>{const before=db.prepare('SELECT total_changes() AS n').get().n;const results=db.prepare(sql).all(...args);lastChanges=db.prepare('SELECT total_changes() AS n').get().n-before;return {results,meta:{changes:lastChanges}}},run:async()=>db.prepare(sql).run(...args)}},async batch(stmts){db.exec('BEGIN');try{const r=[];for(const s of stmts)r.push(await s.all());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}};
 const store=createD1Bucket(DB);
+assert.equal(await store.put('cas/row','v1',{expected:null}),true);
+const casSnapshot=(await store.get('cas/row')).snapshot;
+assert.equal(await store.put('cas/row','v2',{expected:casSnapshot}),true);
+assert.equal(lastChanges,2,'one object update and its usage trigger both count toward total_changes');
+assert.equal(await store.put('cas/row','stale',{expected:casSnapshot}),false);
+assert.equal(await store.put('cas/row','duplicate',{expected:null}),false);
+assert.equal(await (await store.get('cas/row')).text(),'v2');
+await store.delete('cas/row');
 await store.put('test/unicode','中文 🌏',{httpMetadata:{contentType:'text/plain'}});
 assert.equal(await (await store.get('test/unicode')).text(),'中文 🌏');
 const original=new Uint8Array([0,255,128,0,10]);await store.put('test/binary',original);
@@ -33,6 +42,14 @@ const post={id:'SHARE',author:'Tino',model:'TEST-1',color:'TEST-001',title:'Shar
 assert.equal((await (await req('/api/classic-state?kind=posts','tino1')).json())[0].data.title,'Shared');
 
 assert.equal((await req('/api/classic-state/posts/SHARE','tino1','DELETE')).status,403);
+const pendingPost={id:'PENDING-CLOSE',author:'Tino',title:'Pending',status:'progress',comments:[],assignments:[{assignee:'PED',status:'open'}]};
+assert.equal((await req('/api/classic-state/posts/PENDING-CLOSE','tino','PUT',pendingPost)).status,200);
+assert.equal((await req('/api/classic-state/posts/PENDING-CLOSE','tino','PUT',{...pendingPost,status:'closed'})).status,409);
+const stillOpen=(await (await req('/api/classic-state?kind=posts','tino')).json()).find(row=>row.id==='PENDING-CLOSE');
+assert.equal(stillOpen.data.status,'progress');
+assert.equal(stillOpen.data.assignments[0].status,'open');
+assert.equal((await req('/api/classic-state/posts/PENDING-CLOSE','tino','PUT',{...pendingPost,status:'closed',assignments:[{assignee:'PED',status:'done'}]})).status,200);
+
 // Six pre-trial checks belong to the MRC model record, are auditable, and support evidence uploads.
 const mrcProject={id:'READY-MRC',model:'BBB-1988',color:'BTWA-300',items:[],season:'SU27',factory:'A'};
 assert.equal((await req('/api/classic-state/projects/READY-MRC','tino','PUT',mrcProject)).status,200);
@@ -76,4 +93,5 @@ assert.equal((await (await req('/api/messages','tino1')).json()).some(message=>m
 console.log('D1 storage passed: binary/text roundtrip, overwrite/delete quota accounting, pagination, size/quota rejection, four logins/members, shared post/attachment ACLs, MRC-owned six-check authorization, revision conflict, photo evidence and project-save preservation, audited trial evidence/checks and direct messages');
 
 const spoof=await app.fetch(new Request('https://test.example/api/me',{headers:{'oai-authenticated-user-id':'demo:tino','oai-authenticated-user-email':'tino@paleonet.demo'}}),env);assert.equal(spoof.status,401);
+
 

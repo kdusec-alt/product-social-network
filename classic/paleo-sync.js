@@ -17,7 +17,7 @@
   async function request(path,options) {
     const response=await fetch(base+path,{credentials:'same-origin',...options});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw Error(data.error||'同步失敗');
+    if(!response.ok){const error=Error(data.error||'同步失敗');error.status=response.status;throw error;}
     return data;
   }
   async function remote(kind) { return request('?kind='+kind); }
@@ -123,4 +123,5 @@
   window.addEventListener('classicProjectsChanged',flush);
   start();setInterval(refresh,30000);
 })();
+
 

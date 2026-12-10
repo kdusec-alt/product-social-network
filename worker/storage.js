@@ -72,9 +72,9 @@ export function createD1Bucket(db) {
         if('expected' in options){
           const args=[bytes.slice().buffer,metadata,size,new Date().toISOString(),key];
           const result=options.expected===null
-            ? await db.prepare('INSERT INTO storage_objects(value,metadata,size,updated_at,key) VALUES(?,?,?,?,?) ON CONFLICT(key) DO NOTHING').bind(...args).run()
-            : await db.prepare('UPDATE storage_objects SET value=?,metadata=?,size=?,updated_at=? WHERE key=? AND value=?').bind(...args,options.expected.slice().buffer).run();
-          const count=result.meta?.changes??result.changes;
+            ? await db.prepare('INSERT INTO storage_objects(value,metadata,size,updated_at,key) VALUES(?,?,?,?,?) ON CONFLICT(key) DO NOTHING RETURNING key').bind(...args).all()
+            : await db.prepare('UPDATE storage_objects SET value=?,metadata=?,size=?,updated_at=? WHERE key=? AND value=? RETURNING key').bind(...args,options.expected.slice().buffer).all();
+          const count=Array.isArray(result.results)?result.results.length:undefined;
           if(count!==0&&count!==1)throw new StorageError('無法確認貼文寫入',503);
           return count===1;
         }
@@ -107,3 +107,4 @@ export function createD1Bucket(db) {
     }
   };
 }
+
