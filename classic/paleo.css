@@ -35,6 +35,13 @@ body button { border-color: #b8b8b8; }
 }
 .mailCardDetails { margin: 8px 0 4px; }
 .mailCardDetails summary { cursor: pointer; padding: 6px 0; width: fit-content; }
+.mailReadingText, .mailReadingDisclaimer > div { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mailReadingCurrent > .mailReadingText { max-height: 12em; overflow: auto; }
+.mailReadingCurrent:has(> .mailReadingToggle[aria-expanded="true"]) > .mailReadingText { max-height: none; overflow: visible; }
+.mailReadingToggle { cursor: pointer; color: inherit; }
+.mailReadingToggle[aria-expanded="false"] .mailReadingCollapse, .mailReadingToggle[aria-expanded="true"] .mailReadingExpand { display: none; }
+.mailReadingHistory, .mailReadingDisclaimer { margin: 8px 0; }
+.mailReadingHistory summary, .mailReadingDisclaimer summary { cursor: pointer; color: inherit; }
 .postDelete { white-space: nowrap; border: 1px solid #dedede; border-radius: 6px; padding: 4px 8px; }
 .mailCardDetails > div { max-height: 45vh; overflow: auto; padding: 12px; border: 1px solid #dedede; }
 .mailAttachmentList { border: 1px solid #dce5ee; border-radius: 9px; padding: 10px 12px; margin: 8px 0 12px; background: #f8fafc; }

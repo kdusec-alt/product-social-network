@@ -1,6 +1,25 @@
 (() => {
 const tr = (zh,en,vi) => uiLang === 'en' ? en : uiLang === 'vi' ? vi : zh;
 const base = postHtml;
+// Presentation only: retain all text unless an Outlook header block is complete.
+function mailReadingParts(value) {
+  const text = String(value || '').replace(/\r\n?/g, '\n');
+  const header = /(?:^|\n)(?=(?:寄件者|發件人|发件人|From|Từ)\s*[:：][^\n]+\n(?:寄件日期|發送日期|发送日期|Sent|Date|Ngày gửi)\s*[:：][^\n]+\n(?:收件者|收件人|To|Đến)\s*[:：][^\n]+)/i.exec(text);
+  const split = header ? header.index + (text[header.index] === '\n' ? 1 : 0) : text.length;
+  return { current: text.slice(0, split), history: text.slice(split) };
+}
+function mailReadingBody(value) {
+  // Only exact, known boilerplate is folded; partial matches stay visible.
+  const disclaimers = [
+    '本電子郵件及其附件係屬機密且受法律所保障，任何未經許可的使用、散佈或複製行為均應被嚴格禁止。若台端並非適格收件人，則請您立即通知發信人，並將本電子郵件連同其附件以及實體複本全部銷毀。此外，除經合法授權，否則本電子郵件之內容並不代表寶成國際集團暨其關係企業之官方意見或承諾。感謝您的知悉與配合。',
+    'This email, including any attachments thereto, is confidential and may be legally privileged. Any unauthorized use, dissemination, or copying of the information is strictly prohibited. If you are not the intended recipient, please immediately notify the sender, then delete the e-mail including its attachments and destroy all hard copies. Furthermore, unless otherwise legally authorized, this e-mail does not represent any official statement/commitment of POU CHEN GROUP or its affiliates. Your cooperation is extremely appreciated.'
+  ];
+  const escaped = disclaimers.map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const matcher = new RegExp('(' + escaped.join('|') + ')', 'g');
+  return String(value || '').split(matcher).map(part => disclaimers.includes(part)
+    ? '<details class="mailReadingDisclaimer"><summary>' + tr('查看免責聲明原文','View disclaimer','Xem tuyên bố miễn trừ') + '</summary><div>' + esc(part) + '</div></details>'
+    : esc(part)).join('');
+}
 function canDelete(post) {
   return !!activeUser && !post.withdrawn && !post.readinessId && !/readiness|就緒/i.test(post.source || '') &&
     (activeUser.unit === '管理者' || post.author === activeUser.name || post.author === activeUser.name + ' · ' + activeUser.unit);
@@ -21,15 +40,13 @@ postHtml = post => {
   if (isMail) {
     card=card.replace('class="person"','class="person" data-msg-sender="1"');
     const body = String(post.originalMail || post.body || '');
-    // Keep feed rendering independent of the optional mail importer script.
-    const preview = typeof mailIssueSummary === 'function'
-      ? mailIssueSummary(post.body || body)
-      : String(post.body || body).replace(/\s+/g, ' ').trim().slice(0, 320);
+    const reading = mailReadingParts(latest?.body || body);
     const mentionedUsers = Array.isArray(post.mentionedUsers) ? post.mentionedUsers : [];
     card = card.replace('<p></p>', () =>
       '<div class="time">'+tr('由 ','Imported by ','Nhập bởi ')+esc(latest?.operator||post.author||'')+tr(' 匯入','','')+'</div>'+
       ((post.mailHistory||[]).length>1?'<details><summary>'+tr('郵件歷程','Email history','Lịch sử thư')+'</summary>'+post.mailHistory.map(m=>'<div>'+esc(sender(m))+' · '+esc(local(m.sentAt)||'—')+'<pre>'+esc(m.body)+'</pre></div>').join('')+'</details>':'')+
-      (preview ? '<div class="mailCardPreview">' + esc(preview) + '</div>' : '') +
+      (reading.current ? '<div class="mailReadingCurrent"><div class="mailReadingText">' + mailReadingBody(reading.current) + '</div><button type="button" class="mailReadingToggle" data-mail-reading-toggle aria-expanded="false"><span class="mailReadingExpand">' + tr('展開全文','Show full message','Xem toàn bộ') + '</span><span class="mailReadingCollapse">' + tr('收合','Collapse','Thu gọn') + '</span></button></div>' : '') +
+      (reading.history ? '<details class="mailReadingHistory"><summary>' + tr('展開歷史郵件','Expand email history','Mở rộng thư trước') + '</summary><div class="mailReadingText">' + mailReadingBody(reading.history) + '</div></details>' : '') +
       (mentionedUsers.length ? '<div class="mailMentionRefs">' + mentionedUsers.map(user => '<span class="tagToken">@' + esc(user.name || user.email) + '</span>').join(' ') + '</div>' : '') +
       (Array.isArray(post.mailAttachments) && post.mailAttachments.length ?
         ('<section class="mailAttachmentList mailGalleryBar"><strong>'+tr('來源郵件附件','Email attachments','Tệp đính kèm')+' · '+post.mailAttachments.length+'</strong><button type="button" class="quick" data-mail-gallery="'+esc(post.id)+'">'+tr('查看附件','View attachments','Xem tệp')+'</button></section>') : '') +
@@ -48,6 +65,12 @@ postHtml = post => {
   return card;
 };
 $('#posts').addEventListener('click', async event => {
+  const readingToggle = event.target.closest('[data-mail-reading-toggle]');
+  if (readingToggle) {
+    const expanded = readingToggle.getAttribute('aria-expanded') !== 'true';
+    readingToggle.setAttribute('aria-expanded', String(expanded));
+    return;
+  }
   const trigger = event.target.closest('[data-mail-gallery]');
   if (trigger) {
     const post = posts.find(item => item.id === trigger.dataset.mailGallery);
