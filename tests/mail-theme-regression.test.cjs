@@ -29,5 +29,5 @@ for (const root of [base,dark]) {
 assert.match(rule(base+' > span'), /color:inherit\s*!important/);
 assert.match(rule('body[data-theme="dark"] #posts .postBody .mailReadingHistory'), /background-color:#253545\s*!important/);
 assert.match(rule('body[data-theme="dark"] #posts .postBody .mailReadingHistory pre'), /background-color:transparent\s*!important/);
-assert.match(html, /paleo\.css\?v=41/);
+assert.match(html, /paleo\.css\?v=42/);
 console.log('PASS mail theme: scoped precedence over global ID selector, state colors and contrast, history and cache version');

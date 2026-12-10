@@ -604,3 +604,14 @@ body[data-theme="dark"] #posts .postBody .mailReadingAction:disabled { backgroun
 body[data-theme] #posts .postBody .mailReadingAction > span { color:inherit !important; }
 body[data-theme="dark"] #posts .postBody .mailReadingHistory { background-color:#253545 !important; border-color:#50677c !important; color:#e0e7ef !important; }
 body[data-theme="dark"] #posts .postBody .mailReadingHistory pre { background-color:transparent !important; color:inherit !important; }
+
+/* Dark surfaces for the model timeline and readiness checklist. */
+body[data-theme="dark"] #posts .modelTimeline { background:#1c2734 !important; border-color:#40536b !important; }
+body[data-theme="dark"] #posts .modelTimeline .timelineNode { border-color:#536b82 !important; }
+body[data-theme="dark"] #posts .modelTimeline .timelineDot { background:#263a4e !important; border-color:#8da6bc !important; }
+body[data-theme="dark"] #posts .modelTimeline .hasDate .timelineDot { background:#82b6f0 !important; border-color:#82b6f0 !important; }
+body[data-theme="dark"] .readyWorkspace .readyInlineTimeline { background:#253545 !important; border-color:#50677c !important; color:#e0e7ef !important; }
+body[data-theme="dark"] .readyWorkspace .readyUpload { background:#263d53 !important; border-color:#7497b7 !important; color:#e4effa !important; }
+body[data-theme="dark"] #modalBack .readyWorkspace .readyWorkspaceTop > button.active { background:#355c7c !important; border-color:#83b4df !important; color:#fff !important; }
+body[data-theme="dark"] :is(.modelTableWrap,.timelineRail,.readyWorkspace .readyUnitPanel,.readyWorkspace .readyHistory,.readyWorkspace .readyInlineTimeline .timelineForm) { color-scheme:dark; }
+body[data-theme="dark"] .readyWorkspace input[type="date"] { color-scheme:dark; }
