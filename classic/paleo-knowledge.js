@@ -96,10 +96,20 @@
       else {existing.history=history;existing.projectId=existing.projectId||normalized.projectId;existing.modelId=existing.modelId||normalized.modelId}
     };
     const addPost=(product,post)=>{
-      if(product.posts.some(row=>row.id===post.id))return;
-      const signature=JSON.stringify([norm(post.title),norm(post.body),norm(post.author),String(post.created_at||post.time||post.createdAt||'').slice(0,10)]);
-      const duplicate=product.posts.find(row=>JSON.stringify([norm(row.title),norm(row.body),norm(row.author),String(row.created_at||row.time||row.createdAt||'').slice(0,10)])===signature);
-      if(duplicate){duplicate.comments=duplicate.comments||[];const seen=new Set(duplicate.comments.map(comment=>JSON.stringify([commentName(comment),commentTime(comment),commentText(comment)])));for(const comment of post.comments||[]){const key=JSON.stringify([commentName(comment),commentTime(comment),commentText(comment)]);if(!seen.has(key)){duplicate.comments.push(comment);seen.add(key)}}return}
+      const existingIndex=post.id==null||String(post.id).trim()===''?-1:product.posts.findIndex(row=>row.id===post.id);
+      if(existingIndex>=0){
+        // Copies of the same ID may contain different replies. Combine only
+        // the displayed replies without changing either source record.
+        const existing=product.posts[existingIndex],combined=[...(Array.isArray(existing.comments)?existing.comments:[])],counts=new Map(),incomingCounts=new Map();
+        for(const comment of combined){const key=JSON.stringify(comment);counts.set(key,(counts.get(key)||0)+1)}
+        for(const comment of (Array.isArray(post.comments)?post.comments:[])){
+          const key=JSON.stringify(comment),seen=(incomingCounts.get(key)||0)+1;incomingCounts.set(key,seen);
+          if(seen>(counts.get(key)||0))combined.push(comment);
+        }
+        const merged={...existing,comments:combined};product.posts[existingIndex]=merged;
+        const event=product.events.find(row=>row.kind==='post'&&row.post?.id===post.id);if(event)event.post=merged;
+        return;
+      }
       product.posts.push(post);
       product.events.push(makeEvent('post',post.time||post.createdAt||post.created_at,post.author,post.title,post.body,post.id,'',post.status,null,post));
     };
@@ -160,6 +170,119 @@
     unlinkedPosts=unresolved;
     return [...map.values()].sort((a,b)=>a.model.localeCompare(b.model)||a.color.localeCompare(b.color));
   }
+  // These labels are display-only hints, never a rule for merging source records.
+  const defectTerms=[
+    {id:'debond',label:['脫膠','Delamination','Bong keo'],aliases:['脫膠','脱胶','開膠','开胶','剝離','剥离','debond','debonding','delamination','delaminate','bong keo','bong de']},
+    {id:'wrinkle',label:['皺褶','Wrinkles','Nhăn'],aliases:['皺褶','皱褶','皺紋','皱纹','起皺','起皱','wrinkle','wrinkles','wrinkling','crease','creases','nep nhan','bi nhan']},
+    {id:'stain',label:['髒污','Stains','Vết bẩn'],aliases:['髒污','脏污','污漬','污渍','沾污','stain','stains','staining','dirty','dirt','vet ban','ban be mat']},
+    {id:'scratch',label:['刮傷','Scratches','Trầy xước'],aliases:['刮傷','刮伤','刮痕','擦傷','擦伤','scratch','scratches','scratched','scuff','tray xuoc','vet xuoc']},
+    {id:'color',label:['色差','Color mismatch','Lệch màu'],aliases:['色差','顏色不符','颜色不符','變色','变色','color mismatch','colour mismatch','color difference','colour difference','color variation','lech mau','sai mau','khac mau']},
+    {id:'crack',label:['裂開','Cracking','Nứt'],aliases:['裂開','裂开','開裂','开裂','龜裂','龟裂','crack','cracks','cracking','fracture','nut be mat','bi nut']},
+    {id:'bubble',label:['氣泡','Bubbles','Bọt khí'],aliases:['氣泡','气泡','起泡','氣孔','气孔','麻點','麻点','bubble','bubbles','blister','blisters','air bubble','bot khi','noi bot']},
+    {id:'misalign',label:['對位不良','Misalignment','Lệch vị trí'],aliases:['對位不良','对位不良','錯位','错位','跑位','偏位','misalignment','misaligned','out of alignment','lech vi tri','sai vi tri']},
+    {id:'peel',label:['脫漆','Peeling','Bong sơn'],aliases:['脫漆','脱漆','掉漆','剝落','剥落','peeling','paint peeling','paint flaking','bong son','troc son']},
+    {id:'glue',label:['溢膠','Excess glue','Tràn keo'],aliases:['溢膠','溢胶','膠水外溢','胶水外溢','excess glue','glue overflow','cement bleeding','tran keo','lem keo']},
+    {id:'dimension',label:['尺寸不符','Size mismatch','Sai kích thước'],aliases:['尺寸不符','尺寸異常','尺寸异常','尺寸偏差','size mismatch','size deviation','wrong size','sai kich thuoc','lech kich thuoc']}
+  ];
+  const similarityStop=new Set(['issue','problem','quality','please','confirm','review','update','status','check','testing','result','email','outlook','please','thanks','thank','before','after','this','that','with','from','have','their','your','into','noted','team','mrc','kiem','kiemtra','kiem tra','van','de','tinh','hinh','nguyen','nhan','cho','vui','long','theo','nhu','sau','truoc','da','duoc','nhung','va','cua','trong','giay','mau','phan','hoi','thong','tin']);
+  const simFold=value=>String(value??'').normalize('NFKC').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+  const termHit=(text,alias)=>{
+    const word=simFold(alias);
+    if(/[\p{Script=Han}]/u.test(word))return text.includes(word);
+    return (' '+text.replace(/[^\p{L}\p{N}]+/gu,' ')+' ').includes(' '+word.replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ');
+  };
+  function similarityFeatures(event){
+    const post=event.post;
+    const content=[event.title,event.body,...(Array.isArray(post?.comments)?post.comments:[]).map(comment=>comment?commentText(comment):'')].filter(Boolean).join(' ').slice(0,12000);
+    const text=simFold(content),features=new Set();
+    for(const term of defectTerms)if(term.aliases.some(alias=>termHit(text,alias)))features.add('d:'+term.id);
+    const words=text.match(/[a-z]{4,}|[\p{Script=Han}]{2,12}/gu)||[];
+    for(const word of words.slice(0,250))if(!similarityStop.has(word))features.add('w:'+word);
+    return features;
+  }
+  function buildSimilarityIndex(products){
+    const rows=[],byFeature=new Map(),byIdentity=new Map(),seen=new Set();
+    for(const product of products)for(const event of product.events){
+      const identity=event.kind==='post'&&event.post?.id?'p:'+event.post.id:
+        event.kind==='mrc'?'m:'+event.sourceKind+':'+event.sourceId+':'+event.unit+':'+event.title+':'+event.at:null;
+      if(!identity||seen.has(identity))continue;
+      seen.add(identity);
+      const features=similarityFeatures(event);if(!features.size)continue;
+      const row={identity,product,event,features},i=rows.push(row)-1;byIdentity.set(identity,row);
+      for(const feature of features){if(!byFeature.has(feature))byFeature.set(feature,[]);byFeature.get(feature).push(i)}
+    }
+    return {rows,byFeature,byIdentity};
+  }
+  function similarEvents(product,index){
+    if(!index)return [];
+    const best=new Map(),language=lang()==='en'?1:lang()==='vi'?2:0;
+    for(const event of product.events){
+      const source=event.kind==='post'&&event.post?.id?'p:'+event.post.id:
+        event.kind==='mrc'?'m:'+event.sourceKind+':'+event.sourceId+':'+event.unit+':'+event.title+':'+event.at:null;
+      if(!source)continue;
+      const features=index.byIdentity.get(source)?.features||similarityFeatures(event);
+      const sourceTime=Date.parse(event.at),candidates=new Set();
+      for(const feature of features){
+        const rows=index.byFeature.get(feature)||[];
+        // Bound very common terms while still considering candidates from both ends.
+        const sample=rows.length<=300?rows:[...rows.slice(0,150),...rows.slice(-150)];
+        for(const i of sample)candidates.add(i);
+      }
+      for(const i of candidates){
+        const row=index.rows[i];if(row.identity===source)continue;
+        const candidateTime=Date.parse(row.event.at);
+        if(Number.isFinite(sourceTime)&&Number.isFinite(candidateTime)&&candidateTime>sourceTime)continue;
+        const defects=[],keywords=[];
+        for(const feature of features)if(row.features.has(feature)){
+          if(feature.startsWith('d:')){const term=defectTerms.find(item=>item.id===feature.slice(2));if(term)defects.push(term.label[language])}
+          else if(feature.startsWith('w:'))keywords.push(feature.slice(2));
+        }
+        if(!defects.length&&keywords.length<2)continue;
+        const score=defects.length*3+Math.min(keywords.length,3);
+        if(!best.has(row.identity)||best.get(row.identity).score<score)best.set(row.identity,{...row,score,reasons:defects.length?defects:keywords.slice(0,3)});
+      }
+    }
+    return [...best.values()].sort((a,b)=>b.score-a.score||String(b.event.at).localeCompare(String(a.event.at))).slice(0,3);
+  }
+  function renderSimilar(product,index){
+    const rows=similarEvents(product,index);if(!rows.length)return '';
+    const label=lang()==='en'?'Similar historical issues (reference)':lang()==='vi'?'Vấn đề tương tự trước đây (tham khảo)':'相似歷史問題（僅供參考）';
+    const basis=lang()==='en'?'Shared terms':lang()==='vi'?'Từ khóa chung':'關聯依據';
+    return '<details class="kbRelated"><summary>'+label+' · '+rows.length+'</summary>'+rows.map(row=>{
+      const event=row.event,button=event.kind==='post'
+        ? '<button class="kbSourceButton" type="button" data-kb-open-post="'+escHtml(event.post.id)+'">'+t('original')+'</button>'
+        : '<button class="kbSourceButton" type="button" data-kb-open-checklist="'+escHtml(event.sourceId)+'" data-kb-source-kind="'+escHtml(event.sourceKind||'project')+'" data-kb-unit="'+escHtml(event.unit||'')+'">'+(event.sourceKind==='database'?t('openDbChecklist'):t('checklist'))+'</button>';
+      return '<div class="kbRelatedRow"><span>'+escHtml(row.product.model)+' · '+escHtml(row.product.color)+'<br>'+escHtml(event.title||phaseName(event.phase))+(event.at?' · '+escHtml(event.at):'')+'<br>'+basis+'：'+escHtml(row.reasons.join('、'))+'</span>'+button+'</div>';
+    }).join('')+'</details>';
+  }
+
+  // Only explicit own Message-IDs and direct references establish a link.
+  // mailHistory.ids is deliberately excluded because it mixes both categories.
+  function messageIdentity(post){
+    const history=Array.isArray(post?.mailHistory)?post.mailHistory:[];
+    const extract=values=>new Set(values.flatMap(value=>String(value||'').match(/<[^<>\s@]+@[^<>\s@]+>/g)||[]).map(value=>value.toLowerCase()));
+    const ownIds=extract([post?.mailMessageId,post?.messageId,...history.map(row=>row?.messageId)]);
+    const referenceIds=extract([post?.mailInReplyTo,post?.inReplyTo,post?.mailReferences,post?.references,
+      ...history.flatMap(row=>[row?.inReplyTo,row?.references])]);
+    return {ownIds,referenceIds};
+  }
+  function groupThreadEvents(events){
+    const identities=events.map(event=>messageIdentity(event.post));
+    const parent=events.map((_,i)=>i),owners=new Map();
+    function root(i){while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i}
+    function join(a,b){a=root(a);b=root(b);if(a!==b)parent[b]=a}
+    for(let i=0;i<identities.length;i++)for(const id of identities[i].ownIds){
+      if(owners.has(id))join(i,owners.get(id));else owners.set(id,i);
+    }
+    for(let i=0;i<identities.length;i++){
+      // Without an actual Message-ID for this event, do not infer a relation.
+      if(!identities[i].ownIds.size)continue;
+      for(const id of identities[i].referenceIds)if(owners.has(id))join(i,owners.get(id));
+    }
+    const groups=new Map();
+    for(let i=0;i<events.length;i++){const key=root(i);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(events[i])}
+    return [...groups.values()];
+  }
   function productSearchText(product) {
     const content=[product.model,product.color,...product.projects.flatMap(p=>[p.season,p.factory,p.phase]),...product.items.flatMap(i=>[i.zh,i.title_zh,i.title,i.vi,i.en,i.unit,i.response,i.note,i.status,...(i.history||[]).flatMap(h=>[h.by,h.progress,h.note])]),...product.posts.flatMap(p=>[p.title,p.body,p.author,p.owner,p.people,p.stage,p.source,...(p.comments||[]).flatMap(c=>[commentName(c),commentTime(c),commentText(c)])])].filter(Boolean).join(' ').toLocaleLowerCase();
     return content;
@@ -169,9 +292,9 @@
     const text=[event.title,event.body,event.by,event.unit,event.status,event.post?.author,event.post?.source,...(event.post?.comments||[]).flatMap(c=>[commentName(c),commentTime(c),commentText(c)])].filter(Boolean).join(' ').toLocaleLowerCase();
     return text.includes(q);
   }
-  function matchingProducts() {
+  function matchingProducts(allProducts=buildProducts()) {
     const q=searchText.trim().toLocaleLowerCase();
-    return buildProducts().map(product=>{
+    return allProducts.map(product=>{
       const identityHit=!!q&&(product.model.toLocaleLowerCase().includes(q)||product.color.toLocaleLowerCase().includes(q));
       const events=product.events.filter(e=>(selectedStage==='all'||e.phase===selectedStage)&&(!q||identityHit||eventMatchesQuery(e,q)));
       const productHit=!q||productSearchText(product).includes(q);
@@ -197,23 +320,22 @@
     const title=event.title||t('mrcLabel'),status=statusName(event.status),body=event.body||'';
     return `<article class="kbEvent kbMrcEvent"><div class="kbEventTop"><span class="kbPhase mrc">${t('mrcLabel')}</span><span class="kbEventDate">${escHtml(event.at)}</span></div><h3>${escHtml(title)}</h3><div class="kbMeta">${escHtml(event.unit||'')} · ${t('status')}: ${escHtml(status)}${event.by?` · ${t('author')}: ${escHtml(event.by)}`:''}</div>${body?`<p class="kbText">${escHtml(body)}</p>`:''}<button class="kbSourceButton" type="button" data-kb-open-checklist="${escHtml(event.sourceId)}" data-kb-source-kind="${escHtml(event.sourceKind||'project')}" data-kb-unit="${escHtml(event.unit||'')}">${event.sourceKind==='database'?t('openDbChecklist'):t('checklist')}</button></article>`;
   }
-  function renderProduct(product) {
+  function renderProduct(product,similarityIndex=null) {
     const others=(posts||[]).filter(post=>norm(postModel(post))===norm(product.model)&&norm(postColor(post))!==norm(product.color)).slice(0,4);
     const exactBadge=product.color?`<span class="kbMatch">${t('exact')}</span>`:'';
     const events=product.visibleEvents.slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
-    const threads=new Map();
-    for(const event of events.filter(event=>event.kind!=='mrc')){
-      const key=String(event.post.title||event.post.id).normalize('NFKC').replace(/^(?:(?:re|fw|fwd|回覆|轉寄)\s*:\s*)+/i,'').trim().replace(/\s+/g,' ').toUpperCase();
-      if(!threads.has(key))threads.set(key,[]);
-      threads.get(key).push(event);
-    }
+    const threads=groupThreadEvents(events.filter(event=>event.kind!=='mrc'));
     const q=searchText.trim().toLocaleLowerCase();
     const identityHit=!!q&&(product.model.toLocaleLowerCase().includes(q)||product.color.toLocaleLowerCase().includes(q));
-    const postRows=Array.from(threads.values(),thread=>thread.map((event,i)=>renderPostEvent(event,i===0,identityHit)).join('')).join('');
+    const postRows=threads.map(thread=>{
+      const content=thread.map(event=>renderPostEvent(event,true,identityHit)).join('');
+      const label=lang()==='en'?'Related mail thread':lang()==='vi'?'Chuỗi thư liên quan':'相關郵件討論串';
+      return thread.length>1?'<div class="kbThread" aria-label="'+label+'">'+content+'</div>':content;
+    }).join('');
     const mrcRows=events.filter(event=>event.kind==='mrc').map(renderMrcEvent).filter(Boolean).join('');
     const mrcOpen=searchText.trim()?' open':'';
     const done=product.items.filter(item=>['done','na'].includes(item.status)).length;
-    return `<section class="card kbProduct"><header class="kbProductHead"><div><h2>${escHtml(product.model)}${product.color?` · ${escHtml(product.color)}`:''}</h2><div class="kbMeta">${product.items.length?`${t('mrcItems')} ${done}/${product.items.length}　·　`:''}${t('events')} ${events.length}</div></div>${exactBadge}</header><div class="kbTimeline">${postRows||(!mrcRows?`<p class="kbEmpty">${t('noEvents')}</p>`:'')}</div>${mrcRows?`<details class="kbMrcGroup"${mrcOpen}><summary>${t('mrcGroup')} · ${product.items.length}</summary><div class="kbMrcItems">${mrcRows}</div></details>`:''}${others.length?`<details class="kbRelated"><summary>${t('sameModel')} · ${others.length}</summary>${others.map(post=>`<div class="kbRelatedRow"><span>${escHtml(postColor(post))} · ${escHtml(post.title)}</span><button type="button" data-kb-open-post="${escHtml(post.id)}">${t('original')}</button></div>`).join('')}</details>`:''}</section>`;
+    return `<section class="card kbProduct"><header class="kbProductHead"><div><h2>${escHtml(product.model)}${product.color?` · ${escHtml(product.color)}`:''}</h2><div class="kbMeta">${product.items.length?`${t('mrcItems')} ${done}/${product.items.length}　·　`:''}${t('events')} ${events.length}</div></div>${exactBadge}</header><div class="kbTimeline">${postRows||(!mrcRows?`<p class="kbEmpty">${t('noEvents')}</p>`:'')}</div>${mrcRows?`<details class="kbMrcGroup"${mrcOpen}><summary>${t('mrcGroup')} · ${product.items.length}</summary><div class="kbMrcItems">${mrcRows}</div></details>`:''}${renderSimilar(product,similarityIndex)}${others.length?`<details class="kbRelated"><summary>${t('sameModel')} · ${others.length}</summary>${others.map(post=>`<div class="kbRelatedRow"><span>${escHtml(postColor(post))} · ${escHtml(post.title)}</span><button type="button" data-kb-open-post="${escHtml(post.id)}">${t('original')}</button></div>`).join('')}</details>`:''}</section>`;
   }
   function openDatabaseChecklist(modelId,unit) {
     const product=(knowledgeSnapshot?.products||[]).find(row=>row.id===modelId);if(!product)return;
@@ -224,9 +346,11 @@
   function draw() {
     if(view!=='knowledge')return;
     const expanded=[...area.querySelectorAll('details')].map(item=>item.open);
-    const products=matchingProducts();
+    const allProducts=buildProducts();
+    const products=matchingProducts(allProducts);
+    const similarityIndex=buildSimilarityIndex(allProducts);
     const unlinked=unlinkedPosts.filter(row=>{const p=row.post,text=[p.model,p.color,p.title,p.body,p.author,p.source,...(p.comments||[]).flatMap(c=>[commentName(c),commentText(c)])].join(' ').toLocaleLowerCase();return (!searchText||text.includes(searchText.toLocaleLowerCase()))&&(selectedStage==='all'||phaseOf(p)===selectedStage)});
-    area.innerHTML=`<div class="kbIntro"><div><h2>${t('title')}</h2><p>${t('intro')}</p></div><div class="kbCounts"><span>${t('products')} <b>${products.length}</b></span><span>${t('events')} <b>${products.reduce((n,p)=>n+p.visibleEvents.length,0)}</b></span></div></div><div class="kbToolbar"><input id="kbSearch" type="search" value="${escHtml(searchText)}" placeholder="${t('search')}" aria-label="${t('search')}"><div class="kbFilters">${[['all','all'],['mrc','mrc'],['trial','trial'],['launch','launch'],['wall','wall']].map(([key,label])=>`<button type="button" data-kb-stage="${key}" class="${selectedStage===key?'active':''}">${t(label)}</button>`).join('')}</div><p class="kbNote">${t('stageInfo')}</p></div>${knowledgeLoading?`<p class="kbLoading">${t('loadingData')}</p>`:''}${loadingMarks?`<p class="kbLoading">…</p>`:''}${products.length?products.map(renderProduct).join(''):`<div class="card kbEmpty">${t('noResults')}</div>`}${unlinked.length?`<section class="card kbUnlinked"><h2>${t('unlinked')} · ${unlinked.length}</h2><p>${t('unlinkedDesc')}</p>${unlinked.map(row=>`<article><div class="kbMeta">${escHtml(row.post.model||'')} ${escHtml(row.post.color||'')} · ${escHtml(row.post.source||'')}</div><b>${escHtml(row.post.title||t('wallLabel'))}</b><p>${escHtml(row.post.body||'')}</p>${row.candidates.length?`<small>${row.candidates.map(escHtml).join(' · ')}</small>`:''}<button class="kbSourceButton" type="button" data-kb-open-post="${escHtml(row.post.id)}">${t('original')}</button></article>`).join('')}</section>`:''}`;
+    area.innerHTML=`<div class="kbIntro"><div><h2>${t('title')}</h2><p>${t('intro')}</p></div><div class="kbCounts"><span>${t('products')} <b>${products.length}</b></span><span>${t('events')} <b>${products.reduce((n,p)=>n+p.visibleEvents.length,0)}</b></span></div></div><div class="kbToolbar"><input id="kbSearch" type="search" value="${escHtml(searchText)}" placeholder="${t('search')}" aria-label="${t('search')}"><div class="kbFilters">${[['all','all'],['mrc','mrc'],['trial','trial'],['launch','launch'],['wall','wall']].map(([key,label])=>`<button type="button" data-kb-stage="${key}" class="${selectedStage===key?'active':''}">${t(label)}</button>`).join('')}</div><p class="kbNote">${t('stageInfo')}</p></div>${knowledgeLoading?`<p class="kbLoading">${t('loadingData')}</p>`:''}${loadingMarks?`<p class="kbLoading">…</p>`:''}${products.length?products.map(product=>renderProduct(product,similarityIndex)).join(''):`<div class="card kbEmpty">${t('noResults')}</div>`}${unlinked.length?`<section class="card kbUnlinked"><h2>${t('unlinked')} · ${unlinked.length}</h2><p>${t('unlinkedDesc')}</p>${unlinked.map(row=>`<article><div class="kbMeta">${escHtml(row.post.model||'')} ${escHtml(row.post.color||'')} · ${escHtml(row.post.source||'')}</div><b>${escHtml(row.post.title||t('wallLabel'))}</b><p>${escHtml(row.post.body||'')}</p>${row.candidates.length?`<small>${row.candidates.map(escHtml).join(' · ')}</small>`:''}<button class="kbSourceButton" type="button" data-kb-open-post="${escHtml(row.post.id)}">${t('original')}</button></article>`).join('')}</section>`:''}`;
     const meetings=(knowledgeSnapshot?.meetings||[]).filter(row=>!searchText||[row.model,row.color,row.meetingType,row.title,row.minutes].join(' ').toLocaleLowerCase().includes(searchText.toLocaleLowerCase()));
     if(meetings.length)area.insertAdjacentHTML('beforeend',`<section class="card kbUnlinked"><h2>${lang()==='en'?'Published meeting decisions':lang()==='vi'?'Quyết định cuộc họp đã phát hành':'已發布會議決議'} · ${meetings.length}</h2><p class="kbNote">${lang()==='en'?'Linked from the MRC model record; original posts remain the source of issue details.':lang()==='vi'?'Liên kết từ hồ sơ MRC; bài viết gốc vẫn là nguồn chi tiết vấn đề.':'由 MRC 型體主檔連結；問題內容仍以原始貼文為準。'}</p>${meetings.map(row=>`<article><div class="kbMeta">${escHtml(row.model)} / ${escHtml(row.color)} · ${escHtml(row.meetingDate)} · ${escHtml(row.meetingType)}</div><b>${escHtml(row.title)}</b><p>${escHtml(row.minutes)}</p><small>${escHtml(row.decision?.status||'')} ${escHtml(row.decision?.reason||'')} · MRC ${escHtml(row.projectId)} · ${escHtml(row.id)}</small><ul>${(row.actions||[]).map(action=>`<li>${escHtml(action.title)} · ${escHtml(action.unit)} · ${escHtml(action.status)}${action.linkedPostId?` <button class="kbSourceButton" type="button" data-kb-open-post="${escHtml(action.linkedPostId)}">${t('original')} ${escHtml(action.linkedPostId)}</button>`:''}</li>`).join('')}</ul></article>`).join('')}</section>`);
     area.querySelectorAll('details').forEach((item,index)=>{if(expanded[index]!==undefined)item.open=expanded[index]});
