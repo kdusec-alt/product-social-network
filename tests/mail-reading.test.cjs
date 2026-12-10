@@ -25,11 +25,19 @@ const handlerEnd=source.indexOf("  const trigger = event.target.closest('[data-m
 let click; const listenerContext={$:()=>({addEventListener:(_type,fn)=>{click=fn;}})};
 vm.runInNewContext(source.slice(handlerStart,handlerEnd)+'});',listenerContext);
 let state='false'; const button={getAttribute:()=>state,setAttribute:(_key,value)=>{state=value;}};
-(async()=>{ await click({target:{closest:()=>button}}); assert.equal(state,'true'); await click({target:{closest:()=>button}}); assert.equal(state,'false'); })().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{ const event={target:{closest:selector=>selector==='[data-mail-reading-toggle]'?button:null}}; await click(event); assert.equal(state,'true'); await click(event); assert.equal(state,'false'); })().catch(e=>{console.error(e);process.exitCode=1;});
 for (const text of ['From: Alice\nSome ordinary text', '文字說明 From: Alice 是寄件者', 'From: Alice\nSent: yesterday\n正文']) {
   html=render(text); assert.ok(html.includes(text)); assert.doesNotMatch(html,/mailReadingHistory/);
 }
-html=render('保留正文',{mailLatest:{body:'最新回覆\n'+header+'\n歷史',senderName:'Alice'}}); assert.match(html,/最新回覆/); assert.match(html,/查看原始郵件/); assert.match(html,/保留正文/);
+html=render('保留正文',{mailLatest:{body:'最新回覆\n'+header+'\n歷史',senderName:'Alice'}}); assert.match(html,/最新回覆/); assert.match(html,/查看原始郵件/); assert.doesNotMatch(html,/保留正文/);
+html=render('獨特正文',{mailAttachments:[{name:'image.png'}]}); assert.equal((html.match(/獨特正文/g)||[]).length,1); assert.match(html,/data-mail-gallery=/); assert.match(html,/data-mail-source=/); assert.doesNotMatch(html,/<details class="mailCardDetails">/);
+assert.match(source,/text\.textContent = String\(post\.originalMail \|\| post\.body \|\| ''\)/);
+assert.match(css,/body\[data-theme="dark"\] :is\([^}]*\.mailGalleryDialog[^}]*background-color:\s*#1c2734/);
+assert.match(css,/\.mailCardDetails > div \{[^}]*border:/);
+const nodes=[]; function element(tag){return {tag,children:[],append(...items){this.children.push(...items)},setAttribute(){},showModal(){this.shown=true},close(){this.onclose()},remove(){this.removed=true}}}
+Object.assign(listenerContext,{posts:[{id:'MAIL-1',originalMail:'原始 <MSG> & 內容'}],activeUser:{},window:{verifiedWatermarkAccount:'tester'},tr:(zh)=>zh,document:{createElement:element,body:{append(node){nodes.push(node)}}}});
+const sourceButton={dataset:{mailSource:'MAIL-1'},focus(){this.focused=true}};
+(async()=>{await click({target:{closest:selector=>selector==='[data-mail-source]'?sourceButton:null}}); const dialog=nodes[0]; assert.equal(dialog.shown,true); assert.equal(dialog.children[1].children[0].textContent,'原始 <MSG> & 內容'); assert.equal(dialog.children[2].children.length,72); dialog.close(); assert.equal(sourceButton.focused,true);})().catch(e=>{console.error(e);process.exitCode=1;});
 html=render('本電子郵件及其附件係屬機密，這是不同內容'); assert.match(html,/本電子郵件及其附件係屬機密，這是不同內容/); assert.doesNotMatch(html,/mailReadingDisclaimer/);
 const disclaimer='This email, including any attachments thereto, is confidential and may be legally privileged. Any unauthorized use, dissemination, or copying of the information is strictly prohibited. If you are not the intended recipient, please immediately notify the sender, then delete the e-mail including its attachments and destroy all hard copies. Furthermore, unless otherwise legally authorized, this e-mail does not represent any official statement/commitment of POU CHEN GROUP or its affiliates. Your cooperation is extremely appreciated.';
 html=render('正文\n'+disclaimer+'\n後文'); assert.match(html,/mailReadingDisclaimer/); assert.ok(html.includes(disclaimer)); assert.match(html,/後文/);

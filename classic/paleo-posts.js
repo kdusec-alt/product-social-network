@@ -50,8 +50,7 @@ postHtml = post => {
       (mentionedUsers.length ? '<div class="mailMentionRefs">' + mentionedUsers.map(user => '<span class="tagToken">@' + esc(user.name || user.email) + '</span>').join(' ') + '</div>' : '') +
       (Array.isArray(post.mailAttachments) && post.mailAttachments.length ?
         ('<section class="mailAttachmentList mailGalleryBar"><strong>'+tr('來源郵件附件','Email attachments','Tệp đính kèm')+' · '+post.mailAttachments.length+'</strong><button type="button" class="quick" data-mail-gallery="'+esc(post.id)+'">'+tr('查看附件','View attachments','Xem tệp')+'</button></section>') : '') +
-      '<details class="mailCardDetails"><summary>' + tr('查看原始郵件','View source email','Xem thư gốc') +
-      '</summary><div>' + esc(body) + '</div></details>');
+      '<button type="button" class="quick" data-mail-source="' + esc(post.id) + '">' + tr('查看原始郵件','View source email','Xem thư gốc') + '</button>');
   }
   const incompleteClosure = post.status === 'closed' && Array.isArray(post.assignments) && post.assignments.some(item => !['done','closed'].includes(item.status));
   card = card.replace('</div><div class="postBody">', () =>
@@ -65,6 +64,33 @@ postHtml = post => {
   return card;
 };
 $('#posts').addEventListener('click', async event => {
+  const sourceTrigger = event.target.closest('[data-mail-source]');
+  if (sourceTrigger) {
+    const post = posts.find(item => item.id === sourceTrigger.dataset.mailSource);
+    if (!post) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'mailGalleryDialog';
+    const title = tr('查看原始郵件','View source email','Xem thư gốc');
+    dialog.setAttribute('aria-label', title);
+    const header = document.createElement('header');
+    const heading = document.createElement('strong'); heading.textContent = title;
+    const close = document.createElement('button'); close.type = 'button'; close.textContent = tr('關閉','Close','Đóng');
+    close.onclick = () => dialog.close();
+    header.append(heading, close);
+    const content = document.createElement('div'); content.className = 'mailCardDetails';
+    const text = document.createElement('div'); text.textContent = String(post.originalMail || post.body || '');
+    content.append(text); dialog.append(header, content);
+    const watermarkName = String(activeUser && window.verifiedWatermarkAccount || '').trim();
+    if (watermarkName) {
+      const layer = document.createElement('div'); layer.className = 'mailGalleryWatermark'; layer.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < 72; i++) { const label = document.createElement('span'); label.textContent = watermarkName; layer.append(label); }
+      dialog.append(layer);
+    }
+    document.body.append(dialog);
+    dialog.onclose = () => { dialog.remove(); sourceTrigger.focus({preventScroll:true}); };
+    dialog.showModal();
+    return;
+  }
   const readingToggle = event.target.closest('[data-mail-reading-toggle]');
   if (readingToggle) {
     const expanded = readingToggle.getAttribute('aria-expanded') !== 'true';
