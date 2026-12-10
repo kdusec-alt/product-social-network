@@ -498,6 +498,7 @@ body[data-theme="dark"] #posts .actions>button:hover,body[data-theme="dark"] #po
 body[data-theme="dark"] #posts .postActionMenu>div{background:#253242;border-color:#53677d}
 body[data-theme="dark"] .replyPhotoButton{background:transparent!important;color:#c9dff5!important}
 body[data-theme="dark"] :is(#tagPreview,.assignRow){background:#253242!important;color:#e0e7ef!important;border-color:#53677d!important}
-body[data-theme="dark"] :is(#assignmentFields input,#assignmentFields input::placeholder){color:#e0e7ef!important}
+body[data-theme="dark"] #assignmentFields input{color:#e0e7ef!important}
+body[data-theme="dark"] #assignmentFields input::placeholder{color:#b7c5d4!important;opacity:1}
 body[data-theme="dark"] #assignmentFields input[type=date]{color-scheme:dark}
 @media(max-width:600px){#posts .actions{gap:0}#posts .actions>button{font-size:12px;padding:8px 2px}#posts .postActionMenu summary{padding:6px}}
