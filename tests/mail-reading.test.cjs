@@ -32,8 +32,8 @@ for (const text of ['From: Alice\nSome ordinary text', '文字說明 From: Alice
   html=render(text); assert.ok(html.includes(text)); assert.doesNotMatch(html,/mailReadingHistory/);
 }
 html=render('保留正文',{mailLatest:{body:'最新回覆\n'+header+'\n歷史',senderName:'Alice'}}); assert.match(html,/最新回覆/); assert.doesNotMatch(html,/查看原始郵件/); assert.doesNotMatch(html,/保留正文/);
-html=render('獨特正文',{mailAttachments:[{name:'image.png'}]}); assert.equal((html.match(/獨特正文/g)||[]).length,1); assert.match(html,/data-mail-gallery=/); assert.match(html,/查看附件 · 1/); assert.doesNotMatch(html,/data-mail-source=/); assert.doesNotMatch(html,/mailGalleryBar/);
-assert.match(source,/text\.textContent = String\(post\.originalMail \|\| post\.body \|\| ''\)/);
+html=render('獨特正文',{mailAttachments:[{name:'image.png'}]}); assert.equal((html.match(/獨特正文/g)||[]).length,1); assert.match(html,/data-mail-gallery=/); assert.match(html,/查看附件 · 1/); assert.match(html,/data-mail-source=/); assert.doesNotMatch(html,/mailGalleryBar/);
+assert.match(source,/text\.textContent = String\(post\.originalMail \|\| post\.mailLatest\?\.body \|\| post\.body \|\| ''\)/);
 assert.match(css,/body\[data-theme="dark"\] :is\([^}]*\.mailGalleryDialog[^}]*background-color:\s*#1c2734/);
 assert.match(css,/\.mailCardDetails > div \{[^}]*border:/);
 const nodes=[]; function element(tag){return {tag,children:[],append(...items){this.children.push(...items)},setAttribute(){},showModal(){this.shown=true},close(){this.onclose()},remove(){this.removed=true}}}

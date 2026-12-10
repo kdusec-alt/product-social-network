@@ -48,6 +48,7 @@ postHtml = post => {
       (reading.current ? '<div class="mailReadingText">' + mailReadingBody(reading.current) + '</div>' : '') +
       '<div class="mailReadingActions">' +
       (reading.current ? '<button type="button" class="mailReadingAction mailReadingToggle" data-mail-reading-toggle aria-expanded="false"><span aria-hidden="true">↕</span><span class="mailReadingExpand">' + tr('展開全文','Show full message','Xem toàn bộ') + '</span><span class="mailReadingCollapse">' + tr('收合','Collapse','Thu gọn') + '</span></button>' : '') +
+      (body || latest?.body ? '<button type="button" class="mailReadingAction" data-mail-source="'+esc(post.id)+'"><span aria-hidden="true">▣</span><span>'+tr('完整郵件','Full email','Toàn bộ thư')+'</span></button>' : '') +
       (reading.history || history.length > 1 ? '<button type="button" class="mailReadingAction" data-mail-history-toggle aria-expanded="false"><span aria-hidden="true">◷</span><span class="mailHistoryExpand">' + tr('展開歷史郵件','Expand email history','Mở rộng thư trước') + '</span><span class="mailHistoryCollapse">' + tr('收合歷史郵件','Collapse email history','Thu gọn thư trước') + '</span></button>' : '') +
       (Array.isArray(post.mailAttachments) && post.mailAttachments.length ? '<button type="button" class="mailReadingAction" data-mail-gallery="'+esc(post.id)+'"><span aria-hidden="true">📎</span><span>'+tr('查看附件','View attachments','Xem tệp')+' · '+post.mailAttachments.length+'</span></button>' : '') +
       '</div>' +
@@ -75,16 +76,16 @@ $('#posts').addEventListener('click', async event => {
     const post = posts.find(item => item.id === sourceTrigger.dataset.mailSource);
     if (!post) return;
     const dialog = document.createElement('dialog');
-    dialog.className = 'mailGalleryDialog';
-    const title = tr('查看原始郵件','View source email','Xem thư gốc');
+    dialog.className = 'mailGalleryDialog mailFullDialog';
+    const title = tr('完整郵件','Full email','Toàn bộ thư');
     dialog.setAttribute('aria-label', title);
     const header = document.createElement('header');
     const heading = document.createElement('strong'); heading.textContent = title;
-    const close = document.createElement('button'); close.type = 'button'; close.textContent = tr('關閉','Close','Đóng');
+    const close = document.createElement('button'); close.type = 'button'; close.textContent = '×'; close.setAttribute('aria-label', tr('關閉','Close','Đóng'));
     close.onclick = () => dialog.close();
     header.append(heading, close);
     const content = document.createElement('div'); content.className = 'mailCardDetails';
-    const text = document.createElement('div'); text.textContent = String(post.originalMail || post.body || '');
+    const text = document.createElement('div'); text.textContent = String(post.originalMail || post.mailLatest?.body || post.body || '');
     content.append(text); dialog.append(header, content);
     const watermarkName = String(activeUser && window.verifiedWatermarkAccount || '').trim();
     if (watermarkName) {

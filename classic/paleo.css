@@ -551,3 +551,35 @@ body[data-theme=dark] #chatForm .emojiCategories button[aria-selected=true]{back
 body[data-theme=dark] #chatForm :is(.emojiCategories button,.emojiItems button):hover{background:#40536b!important}
 body[data-theme=dark] #chatForm :is(.emojiHeading,.emojiSectionLabel,.emojiEmpty){color:#dce7f3!important}
 @media(max-width:480px){#chatForm .chatEmojiGrid:not([hidden]){right:0;width:min(340px,calc(100vw - 28px));height:min(320px,50dvh);padding:11px}}
+
+/* Outlook message reader: scoped to mail cards and their full-message dialog. */
+body .postBody .mailReadingAction { background-color:#eef4fa !important; color:#164f85 !important; border:1px solid #c8d9ea; }
+body .postBody .mailReadingAction:hover { background-color:#d9eafb !important; }
+body .postBody .mailReadingAction[aria-expanded="true"] { background-color:#cfe3f7 !important; color:#123e68 !important; }
+body .postBody .mailReadingAction:focus-visible { outline:3px solid #1769aa; outline-offset:2px; }
+body .postBody .mailReadingAction:disabled { background-color:#e8edf2 !important; color:#667585 !important; border-color:#d2dbe4; cursor:not-allowed; opacity:1; }
+body[data-theme="dark"] .postBody .mailReadingAction { background-color:#263b50 !important; color:#e1efff !important; border-color:#536e89; }
+body[data-theme="dark"] .postBody .mailReadingAction:hover { background-color:#385674 !important; }
+body[data-theme="dark"] .postBody .mailReadingAction[aria-expanded="true"] { background-color:#355c7c !important; color:#fff !important; border-color:#83b4df; }
+body[data-theme="dark"] .postBody .mailReadingAction:focus-visible { outline-color:#9ed1ff; }
+body[data-theme="dark"] .postBody .mailReadingAction:disabled { background-color:#293440 !important; color:#a8b6c4 !important; border-color:#52606e; cursor:not-allowed; opacity:1; }
+.mailReadingHistory, .mailReadingDisclaimer { padding:10px 12px; border:1px solid #d3e0ec; border-radius:8px; background:#f5f9fd; }
+.mailReadingHistory { margin-top:12px; }
+.mailReadingDisclaimer { color:#42566a; font-size:.94em; }
+.mailReadingDisclaimer summary { font-weight:600; }
+body[data-theme="dark"] .mailReadingHistory, body[data-theme="dark"] .mailReadingDisclaimer { background:#1b2b3a; border-color:#465e73; color:#d9e6f1; }
+body .mailFullDialog { background:#fff !important; color:#172637 !important; }
+body .mailFullDialog header { background:#f2f7fc !important; border-color:#cbd9e7 !important; color:#172637 !important; }
+body .mailFullDialog header button { width:36px; height:36px; border:1px solid #a6bdd2; border-radius:7px; background:#fff !important; color:#173a5e !important; font-size:24px; line-height:1; cursor:pointer; }
+body .mailFullDialog header button:hover { background:#dcecfb !important; }
+body .mailFullDialog header button:focus-visible { outline:3px solid #1769aa; outline-offset:2px; }
+body .mailFullDialog header button:disabled { background:#e8edf2 !important; color:#667585 !important; cursor:not-allowed; opacity:1; }
+body .mailFullDialog .mailCardDetails { margin:0; padding:16px; }
+body .mailFullDialog .mailCardDetails > div { max-height:calc(82vh - 110px); background:#fff !important; color:#172637 !important; border-color:#d4e0eb !important; }
+body[data-theme="dark"] .mailFullDialog { background:#182635 !important; color:#e9f2fa !important; }
+body[data-theme="dark"] .mailFullDialog header { background:#22364a !important; color:#e9f2fa !important; border-color:#50677c !important; }
+body[data-theme="dark"] .mailFullDialog header button { background:#2b4359 !important; color:#fff !important; border-color:#7992a9; }
+body[data-theme="dark"] .mailFullDialog header button:hover { background:#41617c !important; }
+body[data-theme="dark"] .mailFullDialog header button:focus-visible { outline-color:#9ed1ff; }
+body[data-theme="dark"] .mailFullDialog header button:disabled { background:#293440 !important; color:#a8b6c4 !important; border-color:#52606e; }
+body[data-theme="dark"] .mailFullDialog .mailCardDetails > div { background:#182635 !important; color:#e9f2fa !important; border-color:#50677c !important; }
