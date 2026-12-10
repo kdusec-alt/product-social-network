@@ -44,13 +44,19 @@ postHtml = post => {
     const mentionedUsers = Array.isArray(post.mentionedUsers) ? post.mentionedUsers : [];
     card = card.replace('<p></p>', () =>
       '<div class="time">'+tr('由 ','Imported by ','Nhập bởi ')+esc(latest?.operator||post.author||'')+tr(' 匯入','','')+'</div>'+
-      ((post.mailHistory||[]).length>1?'<details><summary>'+tr('郵件歷程','Email history','Lịch sử thư')+'</summary>'+post.mailHistory.map(m=>'<div>'+esc(sender(m))+' · '+esc(local(m.sentAt)||'—')+'<pre>'+esc(m.body)+'</pre></div>').join('')+'</details>':'')+
-      (reading.current ? '<div class="mailReadingCurrent"><div class="mailReadingText">' + mailReadingBody(reading.current) + '</div><button type="button" class="mailReadingToggle" data-mail-reading-toggle aria-expanded="false"><span class="mailReadingExpand">' + tr('展開全文','Show full message','Xem toàn bộ') + '</span><span class="mailReadingCollapse">' + tr('收合','Collapse','Thu gọn') + '</span></button></div>' : '') +
-      (reading.history ? '<details class="mailReadingHistory"><summary>' + tr('展開歷史郵件','Expand email history','Mở rộng thư trước') + '</summary><div class="mailReadingText">' + mailReadingBody(reading.history) + '</div></details>' : '') +
+      '<div class="mailReadingCurrent">' +
+      (reading.current ? '<div class="mailReadingText">' + mailReadingBody(reading.current) + '</div>' : '') +
+      '<div class="mailReadingActions">' +
+      (reading.current ? '<button type="button" class="mailReadingAction mailReadingToggle" data-mail-reading-toggle aria-expanded="false"><span aria-hidden="true">↕</span><span class="mailReadingExpand">' + tr('展開全文','Show full message','Xem toàn bộ') + '</span><span class="mailReadingCollapse">' + tr('收合','Collapse','Thu gọn') + '</span></button>' : '') +
+      (reading.history || history.length > 1 ? '<button type="button" class="mailReadingAction" data-mail-history-toggle aria-expanded="false"><span aria-hidden="true">◷</span><span class="mailHistoryExpand">' + tr('展開歷史郵件','Expand email history','Mở rộng thư trước') + '</span><span class="mailHistoryCollapse">' + tr('收合歷史郵件','Collapse email history','Thu gọn thư trước') + '</span></button>' : '') +
+      (Array.isArray(post.mailAttachments) && post.mailAttachments.length ? '<button type="button" class="mailReadingAction" data-mail-gallery="'+esc(post.id)+'"><span aria-hidden="true">📎</span><span>'+tr('查看附件','View attachments','Xem tệp')+' · '+post.mailAttachments.length+'</span></button>' : '') +
+      '</div>' +
+      (reading.history || history.length > 1 ? '<div class="mailReadingHistory" hidden>' +
+        (reading.history ? '<div class="mailReadingText">' + mailReadingBody(reading.history) + '</div>' : '') +
+        (history.length > 1 ? '<details><summary>'+tr('郵件歷程','Email history','Lịch sử thư')+'</summary>'+history.map(m=>'<div>'+esc(sender(m))+' · '+esc(local(m.sentAt)||'—')+'<pre>'+esc(m.body)+'</pre></div>').join('')+'</details>' : '') +
+      '</div>' : '') + '</div>' +
       (mentionedUsers.length ? '<div class="mailMentionRefs">' + mentionedUsers.map(user => '<span class="tagToken">@' + esc(user.name || user.email) + '</span>').join(' ') + '</div>' : '') +
-      (Array.isArray(post.mailAttachments) && post.mailAttachments.length ?
-        ('<section class="mailAttachmentList mailGalleryBar"><strong>'+tr('來源郵件附件','Email attachments','Tệp đính kèm')+' · '+post.mailAttachments.length+'</strong><button type="button" class="quick" data-mail-gallery="'+esc(post.id)+'">'+tr('查看附件','View attachments','Xem tệp')+'</button></section>') : '') +
-      '<button type="button" class="quick" data-mail-source="' + esc(post.id) + '">' + tr('查看原始郵件','View source email','Xem thư gốc') + '</button>');
+      '');
   }
   const incompleteClosure = post.status === 'closed' && Array.isArray(post.assignments) && post.assignments.some(item => !['done','closed'].includes(item.status));
   card = card.replace('</div><div class="postBody">', () =>
@@ -95,6 +101,13 @@ $('#posts').addEventListener('click', async event => {
   if (readingToggle) {
     const expanded = readingToggle.getAttribute('aria-expanded') !== 'true';
     readingToggle.setAttribute('aria-expanded', String(expanded));
+    return;
+  }
+  const historyToggle = event.target.closest('[data-mail-history-toggle]');
+  if (historyToggle) {
+    const expanded = historyToggle.getAttribute('aria-expanded') !== 'true';
+    const historyPanel = historyToggle.closest('.mailReadingCurrent')?.querySelector('.mailReadingHistory');
+    if (historyPanel) { historyPanel.hidden = !expanded; historyToggle.setAttribute('aria-expanded', String(expanded)); }
     return;
   }
   const trigger = event.target.closest('[data-mail-gallery]');

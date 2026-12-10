@@ -10,7 +10,7 @@ const render = (body,extra={}) => context.window.renderPost({id:'MAIL-1',source:
 const header = '寄件者: Alice <alice@example.com>\n寄件日期: 2026-12-09\n收件者: Bob';
 let html = render('新的內容\n'+header+'\n舊回覆');
 assert.match(html,/新的內容/); assert.match(html,/展開歷史郵件/); assert.match(html,/Alice &lt;alice@example.com&gt;/); assert.match(html,/舊回覆/);
-assert.match(html,/<details class="mailReadingHistory">/);
+assert.match(html,/<div class="mailReadingHistory" hidden>/); assert.match(html,/data-mail-history-toggle/);
 html = render('最新完整正文 '.repeat(100));
 assert.ok(html.includes('最新完整正文 '.repeat(100))); assert.doesNotMatch(html,/mailReadingHistory/);
 assert.match(html,/class="mailReadingCurrent"/); assert.match(html,/aria-expanded="false"/); assert.match(html,/展開全文/); assert.match(html,/收合/);
@@ -18,19 +18,21 @@ const special = '<script>alert("&")</script> & more';
 html=render(special); assert.ok(html.includes('&lt;script&gt;alert("&amp;")&lt;/script&gt; &amp; more')); assert.doesNotMatch(html,/<script>/);
 const css=fs.readFileSync('classic/paleo.css','utf8');
 assert.match(css,/\.mailReadingCurrent > \.mailReadingText\s*\{\s*max-height:\s*12em;\s*overflow:\s*auto/);
-assert.match(css,/\.mailReadingCurrent:has\(> \.mailReadingToggle\[aria-expanded="true"\]\) > \.mailReadingText\s*\{\s*max-height:\s*none;\s*overflow:\s*visible/);
-assert.match(css,/\.mailReadingToggle\s*\{[^}]*color:\s*inherit/);
+assert.match(css,/\.mailReadingCurrent:has\(\.mailReadingToggle\[aria-expanded="true"\]\) > \.mailReadingText\s*\{\s*max-height:\s*none;\s*overflow:\s*visible/);
+assert.match(css,/body\[data-theme="dark"\] \.postBody \.mailReadingAction\s*\{[^}]*color:/);
 const handlerStart=source.indexOf("$('#posts').addEventListener('click', async event => {");
 const handlerEnd=source.indexOf("  const trigger = event.target.closest('[data-mail-gallery]');",handlerStart);
 let click; const listenerContext={$:()=>({addEventListener:(_type,fn)=>{click=fn;}})};
 vm.runInNewContext(source.slice(handlerStart,handlerEnd)+'});',listenerContext);
 let state='false'; const button={getAttribute:()=>state,setAttribute:(_key,value)=>{state=value;}};
 (async()=>{ const event={target:{closest:selector=>selector==='[data-mail-reading-toggle]'?button:null}}; await click(event); assert.equal(state,'true'); await click(event); assert.equal(state,'false'); })().catch(e=>{console.error(e);process.exitCode=1;});
+let historyState='false'; const panel={hidden:true}; const historyButton={getAttribute:()=>historyState,setAttribute:(_key,value)=>{historyState=value;},closest:()=>({querySelector:()=>panel})};
+(async()=>{const event={target:{closest:selector=>selector==='[data-mail-history-toggle]'?historyButton:null}}; await click(event); assert.equal(panel.hidden,false); assert.equal(historyState,'true'); await click(event); assert.equal(panel.hidden,true); assert.equal(historyState,'false');})().catch(e=>{console.error(e);process.exitCode=1;});
 for (const text of ['From: Alice\nSome ordinary text', '文字說明 From: Alice 是寄件者', 'From: Alice\nSent: yesterday\n正文']) {
   html=render(text); assert.ok(html.includes(text)); assert.doesNotMatch(html,/mailReadingHistory/);
 }
-html=render('保留正文',{mailLatest:{body:'最新回覆\n'+header+'\n歷史',senderName:'Alice'}}); assert.match(html,/最新回覆/); assert.match(html,/查看原始郵件/); assert.doesNotMatch(html,/保留正文/);
-html=render('獨特正文',{mailAttachments:[{name:'image.png'}]}); assert.equal((html.match(/獨特正文/g)||[]).length,1); assert.match(html,/data-mail-gallery=/); assert.match(html,/data-mail-source=/); assert.doesNotMatch(html,/<details class="mailCardDetails">/);
+html=render('保留正文',{mailLatest:{body:'最新回覆\n'+header+'\n歷史',senderName:'Alice'}}); assert.match(html,/最新回覆/); assert.doesNotMatch(html,/查看原始郵件/); assert.doesNotMatch(html,/保留正文/);
+html=render('獨特正文',{mailAttachments:[{name:'image.png'}]}); assert.equal((html.match(/獨特正文/g)||[]).length,1); assert.match(html,/data-mail-gallery=/); assert.match(html,/查看附件 · 1/); assert.doesNotMatch(html,/data-mail-source=/); assert.doesNotMatch(html,/mailGalleryBar/);
 assert.match(source,/text\.textContent = String\(post\.originalMail \|\| post\.body \|\| ''\)/);
 assert.match(css,/body\[data-theme="dark"\] :is\([^}]*\.mailGalleryDialog[^}]*background-color:\s*#1c2734/);
 assert.match(css,/\.mailCardDetails > div \{[^}]*border:/);

@@ -37,9 +37,15 @@ body button { border-color: #b8b8b8; }
 .mailCardDetails summary { cursor: pointer; padding: 6px 0; width: fit-content; }
 .mailReadingText, .mailReadingDisclaimer > div { white-space: pre-wrap; overflow-wrap: anywhere; }
 .mailReadingCurrent > .mailReadingText { max-height: 12em; overflow: auto; }
-.mailReadingCurrent:has(> .mailReadingToggle[aria-expanded="true"]) > .mailReadingText { max-height: none; overflow: visible; }
-.mailReadingToggle { cursor: pointer; color: inherit; }
+.mailReadingCurrent:has(.mailReadingToggle[aria-expanded="true"]) > .mailReadingText { max-height: none; overflow: visible; }
+.mailReadingActions { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 2px; }
+body .postBody .mailReadingAction { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; width: auto; margin: 0; padding: 5px 9px; border: 0; border-radius: 6px; background: transparent; color: #164f85; font: inherit; font-size: 13px; line-height: 1.35; cursor: pointer; }
+body .postBody .mailReadingAction:hover { background: #eaf2fb; }
+body .postBody .mailReadingAction:focus-visible { outline: 2px solid #1769aa; outline-offset: 2px; }
+body[data-theme="dark"] .postBody .mailReadingAction { color: #a8d1ff; }
+body[data-theme="dark"] .postBody .mailReadingAction:hover { background: #30475f; }
 .mailReadingToggle[aria-expanded="false"] .mailReadingCollapse, .mailReadingToggle[aria-expanded="true"] .mailReadingExpand { display: none; }
+.mailReadingAction[aria-expanded="false"] .mailHistoryCollapse, .mailReadingAction[aria-expanded="true"] .mailHistoryExpand { display: none; }
 .mailReadingHistory, .mailReadingDisclaimer { margin: 8px 0; }
 .mailReadingHistory summary, .mailReadingDisclaimer summary { cursor: pointer; color: inherit; }
 .postDelete { white-space: nowrap; border: 1px solid #dedede; border-radius: 6px; padding: 4px 8px; }
