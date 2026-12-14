@@ -53,7 +53,7 @@ postHtml = post => {
     const viewButton = (label, project) => ' <button type="button" data-trial-mrc="' + esc(project.id) + '">' + label + '</button>';
     let mrcInfo = '';
     if (trial) {
-      let mrcText, checkText;
+      let mrcText, checkText, state='pending';
       const manage=typeof activeUser!=='undefined'&&(activeUser?.role==='admin'||activeUser?.unit==='PM'||activeUser?.unit==='管理者');
       const missing=(label,action,project='')=>'<strong class="trialMissing">'+label+'</strong>'+(manage?' <button type="button" data-trial-create="'+esc(post.id)+'" data-project="'+esc(project)+'">'+action+'</button>':'');
       const createChecks=tr('建立六項檢核','Create six checks','Tạo sáu mục kiểm tra');
@@ -62,13 +62,17 @@ postHtml = post => {
         mrcText = tr('MRC 狀態待確認','MRC status needs review','Cần xác nhận trạng thái MRC');
         checkText = tr('檢核狀態待確認','Checklist status needs review','Cần xác nhận trạng thái kiểm tra');
       } else if (!mrc) {
+        state='missing';
         mrcText = missing(tr('尚未建立 MRC','No MRC found','Chưa có MRC'),tr('建立 MRC','Create MRC','Tạo MRC'));
         checkText = missing(noChecks,createChecks);
       } else {
+        state='present';
         mrcText = 'MRC · ' + esc(mrc.model) + ' / ' + esc(mrc.color) + viewButton(tr('查看 MRC','View MRC','Xem MRC'),mrc);
         checkText = validChecks ? tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử') + ' · ' + checkCount + '/6 · ' + esc(status?.label || tr('待確認','Pending','Chờ xác nhận')) + viewButton(tr('查看檢核','View checks','Xem kiểm tra'),mrc) : missing(noChecks,createChecks,mrc.id);
       }
-      mrcInfo = '<div class="notice"><div>' + mrcText + '</div><div>' + checkText + '</div></div>';
+      const checkState=state==='present'&&!validChecks?'missing':state;
+      const row=(content,type,icon)=>'<div class="trialStatusRow trialStatusRow--'+type+'"><span class="trialStatusIcon" aria-hidden="true">'+icon+'</span><div class="trialStatusContent">'+content+'</div></div>';
+      mrcInfo = '<div class="trialStatusPanel">'+row(mrcText,state,state==='missing'?'!':state==='present'?'✓':'?')+row(checkText,checkState,checkState==='missing'?'!':checkState==='present'?'✓':'?')+'</div>';
     }
     const mentionedUsers = Array.isArray(post.mentionedUsers) ? post.mentionedUsers : [];
     card = card.replace('<p></p>', () =>

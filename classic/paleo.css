@@ -643,3 +643,19 @@ body[data-theme="dark"] #posts .postHead .postHistoryAction:hover { background:#
 
 .mailReadingCurrent .trialMissing { color: #a51e28; }
 body.dark .mailReadingCurrent .trialMissing, [data-theme="dark"] .mailReadingCurrent .trialMissing { color: #ffaaaa; }
+
+.trialStatusPanel { display:grid; gap:6px; margin-top:12px; }
+.trialStatusRow { display:flex; align-items:center; gap:9px; padding:8px 10px; border:1px solid #d5e1ef; border-radius:9px; background:#f5f8fc; color:#243f5c; font-size:13px; }
+.trialStatusRow--missing { background:#fff5f5; border-color:#edc6c6; color:#a0232b; }
+.trialStatusRow--pending { background:#fff9ed; border-color:#ead6ae; color:#785617; }
+.trialStatusIcon { display:grid; place-items:center; flex:0 0 20px; height:20px; border-radius:50%; background:currentColor; font-weight:700; }
+.trialStatusIcon::first-line { color:white; }
+.trialStatusContent { flex:1; min-width:0; display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
+.trialStatusContent button { margin-left:auto; padding:5px 10px; border:1px solid #b8cce2; border-radius:7px; background:#eaf2fb; color:#164a7f; font:inherit; cursor:pointer; }
+.trialStatusContent button:hover { background:#d7e8fa; }
+.trialStatusContent button:focus-visible { outline:2px solid #326ce5; outline-offset:2px; }
+body[data-theme="dark"] .trialStatusRow { background:#223348; border-color:#40546b; color:#d6e6fa; }
+body[data-theme="dark"] .trialStatusRow--missing { background:#40252d; border-color:#83434d; color:#ffc1c5; }
+body[data-theme="dark"] .trialStatusRow--pending { background:#3d3423; border-color:#7d6b42; color:#f9dda2; }
+body[data-theme="dark"] .trialStatusContent button { background:#30455e; border-color:#5b7694; color:#f0f6ff; }
+body[data-theme="dark"] .trialStatusContent button:hover { background:#405d7b; }
