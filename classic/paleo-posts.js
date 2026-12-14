@@ -55,7 +55,7 @@ postHtml = post => {
     if (trial) {
       let mrcText, checkText, state='pending';
       const manage=typeof activeUser!=='undefined'&&(activeUser?.role==='admin'||activeUser?.unit==='PM'||activeUser?.unit==='管理者');
-      const missing=(label,action,project='')=>'<strong class="trialMissing">'+label+'</strong>'+(manage?' <button type="button" data-trial-create="'+esc(post.id)+'" data-project="'+esc(project)+'">'+action+'</button>':'');
+      const missing=(label,action,project='',checks=false)=>'<strong class="trialMissing">'+label+'</strong>'+(manage?' <button type="button" data-trial-create="'+esc(post.id)+'" data-project="'+esc(project)+'" data-checks="'+(checks?'1':'0')+'">'+action+'</button>':'');
       const createChecks=tr('建立六項檢核','Create six checks','Tạo sáu mục kiểm tra');
       const noChecks=tr('尚未建立試做六項檢核','Six pre-trial checks not initialized','Chưa tạo sáu mục kiểm tra trước thử');
       if (!storedProjects || !trial.models.length || !trial.colors.length || matches.length > 1) {
@@ -64,11 +64,11 @@ postHtml = post => {
       } else if (!mrc) {
         state='missing';
         mrcText = missing(tr('尚未建立 MRC','No MRC found','Chưa có MRC'),tr('建立 MRC','Create MRC','Tạo MRC'));
-        checkText = missing(noChecks,createChecks);
+        checkText = missing(noChecks,createChecks,'',true);
       } else {
         state='present';
         mrcText = 'MRC · ' + esc(mrc.model) + ' / ' + esc(mrc.color) + viewButton(tr('查看 MRC','View MRC','Xem MRC'),mrc);
-        checkText = validChecks ? tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử') + ' · ' + checkCount + '/6 · ' + esc(status?.label || tr('待確認','Pending','Chờ xác nhận')) + viewButton(tr('查看檢核','View checks','Xem kiểm tra'),mrc) : missing(noChecks,createChecks,mrc.id);
+        checkText = validChecks ? tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử') + ' · ' + checkCount + '/6 · ' + esc(status?.label || tr('待確認','Pending','Chờ xác nhận')) + viewButton(tr('查看檢核','View checks','Xem kiểm tra'),mrc) : missing(noChecks,createChecks,mrc.id,true);
       }
       const checkState=state==='present'&&!validChecks?'missing':state;
       const row=(content,type,icon)=>'<div class="trialStatusRow trialStatusRow--'+type+'"><span class="trialStatusIcon" aria-hidden="true">'+icon+'</span><div class="trialStatusContent">'+content+'</div></div>';
@@ -119,6 +119,14 @@ $('#posts').addEventListener('click', async event => {
       const post=posts.find(p=>p.id===create.dataset.trialCreate);
       const info=trialMailInfo({subject:post.title,body:post.mailLatest?.body||post.body});
       openReadyForm();
+      if(create.dataset.checks==='1'){
+        const content=document.querySelector('#modalContent');
+        content.dataset.openTrialChecks='1';
+        const note=document.createElement('p');
+        note.className='notice';
+        note.textContent=tr('六項檢核需依附 MRC，請先確認並建立 MRC。儲存後會直接開啟六項檢核。','Six checks require an MRC. Confirm and create the MRC first. The checks will open after saving.','Sáu mục kiểm tra cần có MRC. Hãy xác nhận và tạo MRC trước. Danh sách sẽ mở sau khi lưu.');
+        content.prepend(note);
+      }else delete document.querySelector('#modalContent').dataset.openTrialChecks;
       for(const [selector,value] of [['#rModel',info.model],['#rColor',info.color],['#rSeason',info.season]]){
         const field=document.querySelector(selector);if(field&&value)field.value=value;
       }
