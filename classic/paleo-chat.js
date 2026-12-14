@@ -107,7 +107,7 @@
     $('#chatForm').hidden = false;
     $('#chatTitle').textContent = `${text('chat')} · ${person.name}`;
     await refreshThread();
-    $('#chatMessage').focus();
+    $('#chatMessage').focus({preventScroll:true});
   }
   async function refreshThread() {
     if (!selected || !current || busy) return;
@@ -202,9 +202,14 @@
       if (launch) {
         if (!current) return toast(text('needLogin'));
         $('#chatPanel').hidden = !$('#chatPanel').hidden;
-        if (!$('#chatPanel').hidden) { showContacts(); await refreshPeople(); await refreshRecent(); $('#chatSearch').focus(); }
+        if (!$('#chatPanel').hidden) {
+          showContacts();
+          $('#chatSearch').focus({preventScroll:true});
+          await refreshPeople();
+          await refreshRecent();
+        }
       } else if (close) $('#chatPanel').hidden = true;
-      else if (back) { showContacts(); await refreshRecent(); $('#chatSearch').focus(); }
+      else if (back) { showContacts(); $('#chatSearch').focus({preventScroll:true}); await refreshRecent(); }
       else if (open) await openPerson(open.dataset.chatPerson);
     } catch (error) { toast(error.message); }
   });
@@ -311,7 +316,7 @@
     else{picker.hidden=true;smile.setAttribute('aria-expanded','false');field.focus()}
   });icon(smile,'表情符號','☺');
   smile.setAttribute('aria-haspopup','dialog');smile.setAttribute('aria-expanded','false');picker.setAttribute('role','dialog');picker.setAttribute('aria-label','Emoji');
-  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!picker.hidden){picker.hidden=true;smile.setAttribute('aria-expanded','false');field.focus()}});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#chatPanel').hidden&&!picker.hidden){picker.hidden=true;smile.setAttribute('aria-expanded','false');field.focus({preventScroll:true})}});
   function updateSend(){icon(send,text('send'),field.value.trim()||photo.files.length?'➤':'👍')}
   entry.append(field,smile);form.replaceChildren(photo,draft,attach,entry,send,picker);
   draft.className='chatDraft';field.addEventListener('input',updateSend);photo.addEventListener('change',updateSend);updateSend();

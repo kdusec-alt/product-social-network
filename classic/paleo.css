@@ -615,3 +615,28 @@ body[data-theme="dark"] .readyWorkspace .readyUpload { background:#263d53 !impor
 body[data-theme="dark"] #modalBack .readyWorkspace .readyWorkspaceTop > button.active { background:#355c7c !important; border-color:#83b4df !important; color:#fff !important; }
 body[data-theme="dark"] :is(.modelTableWrap,.timelineRail,.readyWorkspace .readyUnitPanel,.readyWorkspace .readyHistory,.readyWorkspace .readyInlineTimeline .timelineForm) { color-scheme:dark; }
 body[data-theme="dark"] .readyWorkspace input[type="date"] { color-scheme:dark; }
+
+/* Compact feed controls without changing the card or column widths. */
+#posts .postHead .postHistoryAction {
+  flex:0 0 auto;
+  width:auto;
+  margin:0;
+  padding:4px 8px;
+  font-size:12px;
+  white-space:nowrap;
+}
+#posts .postReplyCount { padding-block:3px 0; }
+#posts .actions { padding-block:4px; }
+#posts .actions > button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-height:34px;
+  white-space:normal;
+}
+#posts .postActionIcon { flex:none; }
+body #posts .actions > button:hover,
+body #posts .postHead .postHistoryAction:hover { background:#eaf0f6 !important; }
+body[data-theme="dark"] #posts .actions > button:hover,
+body[data-theme="dark"] #posts .postHead .postHistoryAction:hover { background:#34465a !important; }

@@ -33,7 +33,8 @@ vm.runInContext(index.slice(start,end),htmlContext);
 const wrapperStart=index.indexOf('const postHtmlBeforeEdit=postHtml;'),wrapperEnd=index.indexOf('function editIssuePost',wrapperStart);
 vm.runInContext(index.slice(wrapperStart,wrapperEnd),htmlContext);
 const rendered=htmlContext.postHtml({...post,factory:'',season:'',td:'',people:'',stage:'',photo:'',launch:'',due:''});
-assert.equal((rendered.match(/data-action="(?:reply|status|detail)"/g)||[]).length,3);
+assert.deepEqual(rendered.match(/data-action="(?:reply|status|detail)"/g), ['data-action="status"', 'data-action="detail"']);
+assert.match(rendered, /data-action="send"/);
 assert.match(rendered,/postReplyCount/);
 assert.match(rendered,/<details class="postActionMenu">/);
 assert.match(rendered,/data-edit-post="case-1"/);
@@ -66,3 +67,4 @@ for(const scenario of ['success','rejected','lost-response','unconfirmed']){
   assert.equal(fields['#submitModal'].disabled,false);
 }
 console.log('Status success, rejection, lost response confirmation and unknown outcome passed');
+
