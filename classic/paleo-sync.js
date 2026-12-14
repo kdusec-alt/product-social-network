@@ -2,6 +2,7 @@
   const base = new URL('../api/classic-state',location.href).pathname;
   const known = {posts:new Map(),projects:new Map()};
   window.classicAuthorProfiles=new Map();
+  window.classicPersistedProjects = null;
   let ready = false, busy = false, queued = false, identity = null;
   const local = kind => kind === 'posts' ? posts : readinessProjects;
   const store = kind => localStorage.setItem(kind === 'posts' ? 'mrcDemoPosts' : readyKey, JSON.stringify(local(kind)));
@@ -22,7 +23,7 @@
   }
   async function remote(kind) { return request('?kind='+kind); }
   window.acceptClassicRecord = record => known.posts.set(record.id,JSON.stringify(record.data));
-  window.acceptClassicProjectRecord = record => known.projects.set(record.id,JSON.stringify(record.data));
+  window.acceptClassicProjectRecord = record => { known.projects.set(record.id,JSON.stringify(record.data)); if (window.classicPersistedProjects) window.classicPersistedProjects.set(record.id,structuredClone(record.data)); };
   window.persistClassicPost = async post => {
     const record = await request('/posts/'+encodeURIComponent(post.id),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(post)});
     delete post.changeReason;
@@ -39,6 +40,7 @@
   };
   const own = post => identity?.role === 'admin' || post.author === identity?.name || String(post.author||'').startsWith(identity?.name+' ·');
   function apply(kind,records) {
+    if(kind==='projects')window.classicPersistedProjects=new Map(records.map(record=>[record.id,structuredClone(record.data)]));
     if(kind==='posts')for(const record of records)window.classicAuthorProfiles.set(record.id,record.authorProfile||null);
     const current=local(kind),remoteIds=new Set(records.map(record=>record.id));
     const previousIds=new Set(known[kind].keys());
@@ -58,6 +60,7 @@
       try {
         const record=await request('/'+kind+'/'+encodeURIComponent(item.id),{method:'PUT',headers:{'content-type':'application/json'},body:text});
         cache.set(item.id,JSON.stringify(record.data));
+        if(kind==='projects'&&window.classicPersistedProjects)window.classicPersistedProjects.set(record.id,structuredClone(record.data));
         if(kind==='posts'&&JSON.stringify(record.data)!==text){delete item.changeReason;Object.assign(item,record.data);}
       } catch(error) { reportSyncError(error); }
     }
@@ -139,6 +142,7 @@
   window.addEventListener('classicProjectsChanged',flush);
   start();setInterval(refresh,30000);
 })();
+
 
 
 

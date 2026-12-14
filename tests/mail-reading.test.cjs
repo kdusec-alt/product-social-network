@@ -8,6 +8,23 @@ vm.createContext(context);
 vm.runInContext(prefix + 'window.renderPost=postHtml;window.parts=mailReadingParts;})();', context);
 const render = (body,extra={}) => context.window.renderPost({id:'MAIL-1',source:'Outlook MSG',author:'Operator',originalMail:body,...extra});
 const header = '寄件者: Alice <alice@example.com>\n寄件日期: 2026-12-09\n收件者: Bob';
+
+context.structuredClone = structuredClone;
+context.trialMailInfo = () => ({models:['MODEL-1'],colors:['COLOR-1']});
+context.trialProjectMatches = (_trial, projects) => projects;
+let statusHtml = render('trial');
+assert.match(statusHtml,/MRC 狀態待確認/);
+assert.match(statusHtml,/檢核狀態待確認/);
+context.window.classicPersistedProjects = new Map();
+statusHtml = render('trial'); assert.match(statusHtml,/尚未建立 MRC/);
+context.window.classicPersistedProjects.set('M1',{id:'M1',model:'MODEL-1',color:'COLOR-1'});
+statusHtml = render('trial'); assert.match(statusHtml,/查看 MRC/); assert.match(statusHtml,/尚未建立試做六項檢核/);
+context.window.classicPersistedProjects.get('M1').trialChecks=['sample','flow','mold','material','chemical','machine'].map(id=>({id,status:'pending'}));
+statusHtml = render('trial'); assert.match(statusHtml,/0\/6/); assert.match(statusHtml,/查看檢核/);
+context.window.classicPersistedProjects.get('M1').trialChecks[0].status='done';
+statusHtml = render('trial'); assert.match(statusHtml,/1\/6/);
+delete context.trialMailInfo;
+
 let html = render('新的內容\n'+header+'\n舊回覆');
 assert.match(html,/新的內容/); assert.match(html,/展開歷史郵件/); assert.match(html,/Alice &lt;alice@example.com&gt;/); assert.match(html,/舊回覆/);
 assert.match(html,/<div class="mailReadingHistory" hidden>/); assert.match(html,/data-mail-history-toggle/);
