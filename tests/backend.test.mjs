@@ -50,7 +50,7 @@ const signedOut=await app.fetch(new Request('https://test.example/api/me',{heade
 
 
 // Trial prerequisites: exact matching, six mandatory pending checks, permissions and stale saves.
-const project={id:'READY-TRIAL',model:'SWBT-1790',color:'IW3943-700',items:[]};
+const project={id:'READY-TRIAL',season:'SU27',model:'SWBT-1790',color:'IW3943-700',items:[]};
 assert.equal((await req('/api/classic-state/projects/READY-TRIAL','owner-id','owner@example.invalid','PUT',project)).status,200);
 const trialPost={id:'MAIL-TRIAL',author:'Demo User',model:project.model,color:project.color,comments:[],trialReadiness:{stage:'內部全套試做',time:'12/1 13:30',items:[{id:'sample',status:'done'}]}};
 r=await req('/api/classic-state/posts/MAIL-TRIAL','owner-id','owner@example.invalid','PUT',trialPost);
@@ -68,7 +68,7 @@ assert.equal((await req('/api/classic-state/posts/CLOSE-GUARD','owner-id','owner
 const mismatch={...trialPost,id:'MAIL-NOMATCH',color:'IW3943-701'};
 r=await req('/api/classic-state/posts/MAIL-NOMATCH','owner-id','owner@example.invalid','PUT',mismatch);assert.equal(r.data.data.readinessId,null);
 assert.equal((await req('/api/classic-trial/MAIL-NOMATCH','owner-id','owner@example.invalid','PATCH',{readinessId:project.id,revision:0})).status,400);
-assert.equal((await req('/api/classic-state/projects/READY-TRIAL-2','owner-id','owner@example.invalid','PUT',{...project,id:'READY-TRIAL-2'})).status,200);
+assert.equal((await req('/api/classic-state/projects/READY-TRIAL-2','owner-id','owner@example.invalid','PUT',{...project,id:'READY-TRIAL-2',season:'FA27'})).status,200);
 r=await req('/api/classic-state/posts/MAIL-AMBIG','owner-id','owner@example.invalid','PUT',{...trialPost,id:'MAIL-AMBIG'});assert.equal(r.data.data.readinessId,null);
 assert.equal((await req('/api/classic-trial/MAIL-AMBIG','owner-id','owner@example.invalid','PATCH',{readinessId:project.id,revision:0})).status,200);
 // Meeting mode shares MRC records, enforces six-check Ready, carries source links and preserves revisions.
@@ -95,3 +95,37 @@ const updates=['one','two'].map(hash=>({...racePost,comments:[{name:'Demo User',
 for(const result of await Promise.all(updates.map(writeRace)))assert.equal(result.status,200);
 const replay=await writeRace(updates[0]);
 for(const field of ['comments','mailHistory','mailAttachments'])assert.equal(replay.data.data[field].length,2);
+
+
+// MRC uniqueness must hold across concurrent requests with different record IDs.
+const parallelProjects = ['UNIQUE-A','UNIQUE-B'].map(id=>({id,model:'SOB-1743GS',color:'IU6313-003',season:'SU27',items:[]}));
+const parallelResults=await Promise.all(parallelProjects.map(project=>req('/api/classic-state/projects/'+project.id,'owner-id','owner@example.invalid','PUT',project)));
+const projectRows=(await req('/api/classic-state?kind=projects','owner-id','owner@example.invalid')).data;
+assert.equal(projectRows.filter(row=>row.data.model==='SOB-1743GS'&&row.data.color==='IU6313-003'&&row.data.season==='SU27').length,1,'concurrent requests must not create duplicate MRCs');
+for(const result of parallelResults)assert.equal(result.status,200);
+const winner=parallelResults[0].data;
+assert.equal(parallelResults[1].data.id,winner.id);
+assert.equal(winner.data.trialChecks.length,6);
+const retry={...parallelProjects[0],id:'RETRY-MRC',season:' su27 ',model:'sob1743gs'};
+const repeat=()=>req('/api/classic-state/projects/'+retry.id,'owner-id','owner@example.invalid','PUT',retry);
+assert.equal((await repeat()).data.id,winner.id);
+const checkPath='/api/classic-mrc/'+winner.id+'/checks';
+assert.equal((await req(checkPath,'demo1-id','demo1@example.com','POST')).status,403);
+const objectKey='classic/projects/'+winner.id+'.json';
+// Simulate a failed materialization after the unique claim was written.
+if(process.env.TEST_D1_STORAGE)db.prepare('DELETE FROM storage_objects WHERE key=?').run(objectKey);
+else objects.delete(objectKey);
+assert.deepEqual((await repeat()).data,winner);
+const partial=structuredClone(winner);
+partial.data.trialChecks=partial.data.trialChecks.slice(0,1);
+Object.assign(partial.data.trialChecks[0],{status:'done',note:'verified',evidence:[{attachmentId:'keep'}]});
+if(process.env.TEST_D1_STORAGE)db.prepare('UPDATE storage_objects SET value=? WHERE key=?').run(Buffer.from(JSON.stringify(partial)),objectKey);
+else await BUCKET.put(objectKey,JSON.stringify(partial));
+const initialize=()=>req(checkPath,'owner-id','owner@example.invalid','POST');
+for(const response of await Promise.all([initialize(),initialize(),initialize()])){
+ assert.equal(response.status,200);
+ assert.equal(response.data.data.trialChecks.length,6);
+ assert.equal(response.data.data.trialChecksRevision,1);
+ assert.deepEqual(response.data.data.trialChecks[0],partial.data.trialChecks[0]);
+}
+console.log('MRC concurrency, recoverable claim, repeat initialization, evidence preservation and ACL passed');

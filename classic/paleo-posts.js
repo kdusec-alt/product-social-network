@@ -54,15 +54,19 @@ postHtml = post => {
     let mrcInfo = '';
     if (trial) {
       let mrcText, checkText;
+      const manage=typeof activeUser!=='undefined'&&(activeUser?.role==='admin'||activeUser?.unit==='PM'||activeUser?.unit==='管理者');
+      const missing=(label,action,project='')=>'<strong class="trialMissing">'+label+'</strong>'+(manage?' <button type="button" data-trial-create="'+esc(post.id)+'" data-project="'+esc(project)+'">'+action+'</button>':'');
+      const createChecks=tr('建立六項檢核','Create six checks','Tạo sáu mục kiểm tra');
+      const noChecks=tr('尚未建立試做六項檢核','Six pre-trial checks not initialized','Chưa tạo sáu mục kiểm tra trước thử');
       if (!storedProjects || !trial.models.length || !trial.colors.length || matches.length > 1) {
         mrcText = tr('MRC 狀態待確認','MRC status needs review','Cần xác nhận trạng thái MRC');
         checkText = tr('檢核狀態待確認','Checklist status needs review','Cần xác nhận trạng thái kiểm tra');
       } else if (!mrc) {
-        mrcText = tr('尚未建立 MRC','No MRC found','Chưa có MRC');
-        checkText = tr('檢核狀態待確認','Checklist status needs review','Cần xác nhận trạng thái kiểm tra');
+        mrcText = missing(tr('尚未建立 MRC','No MRC found','Chưa có MRC'),tr('建立 MRC','Create MRC','Tạo MRC'));
+        checkText = missing(noChecks,createChecks);
       } else {
         mrcText = 'MRC · ' + esc(mrc.model) + ' / ' + esc(mrc.color) + viewButton(tr('查看 MRC','View MRC','Xem MRC'),mrc);
-        checkText = validChecks ? tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử') + ' · ' + checkCount + '/6 · ' + esc(status?.label || tr('待確認','Pending','Chờ xác nhận')) + viewButton(tr('查看檢核','View checks','Xem kiểm tra'),mrc) : tr('尚未建立試做六項檢核','Six pre-trial checks not initialized','Chưa tạo sáu mục kiểm tra trước thử');
+        checkText = validChecks ? tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử') + ' · ' + checkCount + '/6 · ' + esc(status?.label || tr('待確認','Pending','Chờ xác nhận')) + viewButton(tr('查看檢核','View checks','Xem kiểm tra'),mrc) : missing(noChecks,createChecks,mrc.id);
       }
       mrcInfo = '<div class="notice"><div>' + mrcText + '</div><div>' + checkText + '</div></div>';
     }
@@ -96,6 +100,27 @@ postHtml = post => {
   return card;
 };
 $('#posts').addEventListener('click', async event => {
+  const create=event.target.closest('[data-trial-create]');
+  if(create){
+    if(create.dataset.project){
+      create.disabled=true;
+      try{
+        const response=await fetch('../api/classic-mrc/'+encodeURIComponent(create.dataset.project)+'/checks',{method:'POST'});
+        const record=await response.json();if(!response.ok)throw Error(record.error);
+        window.acceptClassicProjectRecord(record);
+        const project=readinessProjects.find(p=>p.id===record.id);if(project)Object.assign(project,structuredClone(record.data));
+        render();window.openMrcProject(record.id);
+      }catch(error){toast(error.message)}finally{create.disabled=false}
+    }else{
+      const post=posts.find(p=>p.id===create.dataset.trialCreate);
+      const info=trialMailInfo({subject:post.title,body:post.mailLatest?.body||post.body});
+      openReadyForm();
+      for(const [selector,value] of [['#rModel',info.model],['#rColor',info.color],['#rSeason',info.season]]){
+        const field=document.querySelector(selector);if(field&&value)field.value=value;
+      }
+    }
+    return;
+  }
   const mrcTrigger = event.target.closest('[data-trial-mrc]');
   if (mrcTrigger) { window.openMrcProject?.(mrcTrigger.dataset.trialMrc); return; }
   const sourceTrigger = event.target.closest('[data-mail-source]');

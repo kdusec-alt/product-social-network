@@ -640,3 +640,6 @@ body #posts .actions > button:hover,
 body #posts .postHead .postHistoryAction:hover { background:#eaf0f6 !important; }
 body[data-theme="dark"] #posts .actions > button:hover,
 body[data-theme="dark"] #posts .postHead .postHistoryAction:hover { background:#34465a !important; }
+
+.mailReadingCurrent .trialMissing { color: #a51e28; }
+body.dark .mailReadingCurrent .trialMissing, [data-theme="dark"] .mailReadingCurrent .trialMissing { color: #ffaaaa; }
