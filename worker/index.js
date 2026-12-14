@@ -20,6 +20,21 @@ const mrcTrialCheckDefinitions=[
   ['machine','IKT','100% 量產標準機台','針車、底加、組裝貼合設備、治工具及夾具設定須與日後量產規範一致。']
 ];
 const newMrcTrialChecks=()=>mrcTrialCheckDefinitions.map(([id,unit,title,rule])=>({id,unit,title,rule,status:'pending',note:'',evidence:[]}));
+const formalUnits=['DCC','IKT','PED','QM','SD','生管','企劃','業務','資材','廠務'];
+function completeImportedFormalItems(data){
+  if(data.items!==undefined&&!Array.isArray(data.items))throw requestError('正式檢核資料待確認',409);
+  const current=data.items||[];
+  const known=new Set(current.map(item=>String(item.unit)+'/'+String(item.id)));
+  const added=[];
+  for(const unit of formalUnits){
+    for(const template of readinessTemplates[unit]||[]){
+      if(!known.has(unit+'/'+template.id))added.push({...template,unit,status:'pending',response:'',due:'',updated:'',updatedBy:''});
+    }
+  }
+  if(added.length)data.items=[...current,...added];
+  return added.length;
+}
+
 
 const hex=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(x=>x.toString(16).padStart(2,'0')).join('');
 async function demoUser(request,env){const token=(request.headers.get('cookie')||'').match(/(?:^|;\s*)paleo_session=([a-f0-9]{64})(?:;|$)/)?.[1];if(!token)return null;return env.DB.prepare('SELECT u.* FROM demo_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?').bind(await hex(token),now()).first()}
@@ -277,6 +292,23 @@ async function handleApi(request,env,url) {
     return json(rows);
   }
   const classicAttachmentPath=path.match(/^\/api\/classic-attachments\/([a-zA-Z0-9_-]+)$/);
+  const importedFormalPath=path.match(/^\/api\/classic-mrc\/([a-zA-Z0-9_-]+)\/formal-init$/);
+  if(importedFormalPath&&method==='POST'){
+    const key='classic/projects/'+importedFormalPath[1]+'.json';
+    for(let retry=0;retry<5;retry++){
+      const stored=await env.BUCKET.get(key);if(!stored)return err('找不到 MRC',404);
+      const record=JSON.parse(await stored.text());
+      if(record.deleted||!record.originMailId)return err('不適用此 MRC',409);
+      if(user.role!=='admin'&&user.unit!=='PM'&&record.actorId!==user.id)return err('沒有維護權限',403);
+      const added=completeImportedFormalItems(record.data);
+      if(!added)return json(record);
+      record.updatedAt=now();
+      if(!await savePost(env.BUCKET,key,stored,record))continue;
+      await audit(env,user,'initialize_formal_checks','classic_project',record.id,{added});
+      return json(record);
+    }
+    return err('資料已變更，請重試',409);
+  }
   const mrcCheckPath=path.match(/^\/api\/classic-mrc\/([a-zA-Z0-9_-]+)\/checks$/);
   if(mrcCheckPath&&method==='POST'){
     if(user.role!=='admin'&&user.unit!=='PM')return err('僅 PM 或管理者可建立檢核',403);
@@ -392,7 +424,11 @@ async function handleApi(request,env,url) {
         selected=matches[0];
       }
       const identity=mrcIdentity(selected),projectId='READY-'+id();
-      const winner=await reserveMrc(bucket,identity,{id:projectId,originMailId:mail.id,actorId:mail.actorId,updatedAt:now(),data:{id:projectId,season:selected.season,model:selected.model,color:selected.color,items:[],trialChecks:newMrcTrialChecks(),trialChecksRevision:0}});
+      const importer=await env.DB.prepare('SELECT display_name FROM users WHERE id=?').bind(mail.actorId).first();
+      const createdAt=now();
+      const newData={id:projectId,season:selected.season,model:selected.model,color:selected.color,creator:importer?.display_name||'',createdAt,items:[],trialChecks:newMrcTrialChecks(),trialChecksRevision:0};
+      completeImportedFormalItems(newData);
+      const winner=await reserveMrc(bucket,identity,{id:projectId,originMailId:mail.id,actorId:mail.actorId,updatedAt:createdAt,data:newData});
       if(mail.mrcLink&&mail.mrcLink!==winner.id)return err('既有關聯待確認',409);
       const target='classic/projects/'+winner.id+'.json';
       const snapshot=await bucket.get(target);

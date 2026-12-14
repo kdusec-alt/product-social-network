@@ -129,6 +129,15 @@
       const response=await fetch(new URL('../api/me',location.href),{credentials:'same-origin'});if(!response.ok)return;
       identity=(await response.json()).user;
       const [projects,postRows]=await Promise.all([remote('projects'),remote('posts')]);
+      for(let index=0;index<projects.length;index++){
+        const record=projects[index];
+        if(!record.originMailId||!(identity.role==='admin'||identity.unit==='PM'||record.actorId===identity.id))continue;
+        try{
+          const response=await fetch(new URL('../api/classic-mrc/'+encodeURIComponent(record.id)+'/formal-init',location.href),{method:'POST',credentials:'same-origin'});
+          const result=await response.json();if(!response.ok)throw Error(result.error||'檢核初始化失敗');
+          projects[index]=result;
+        }catch(error){reportSyncError(error)}
+      }
       detectMentions(postRows);
       const localProjects=[...readinessProjects],localPosts=[...posts];
       apply('projects',projects);apply('posts',postRows);ready=true;
