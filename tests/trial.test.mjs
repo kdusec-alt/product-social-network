@@ -14,6 +14,12 @@ for (const phrase of ['internal fsr trial','試做','內部全套試做會議','
 const ambiguous=context.trialMailInfo({subject:'SU27_SOB-1743GS/SOBT-1255_IU6284/IU6313-003_INTERNAL FSR TRIAL'});
 assert.equal(ambiguous.model,'');
 assert.equal(ambiguous.color,'IU6313-003');
+const candidates=[{id:'A',model:'SOB-1743GS',color:'IU6313-003',season:'SU27',trialChecks:[]},{id:'B',model:'SOBT-1255',color:'IU6313-003',season:'FA27'}];
+assert.equal(context.trialProjectMatches(ambiguous,candidates).length,1);
+assert.equal(context.trialProjectMatches(ambiguous,candidates)[0].id,'A');
+assert.equal(context.trialProjectMatches(ambiguous,[]).length,0);
+assert.equal(context.trialProjectMatches(ambiguous,[candidates[0],{...candidates[0],id:'C'}]).length,2);
+
 assert.equal(context.trialMatches('SWBT-1790','IW3943-700',[{id:'A',model:'SWBT-1790',color:'IW3943-700'},{id:'B',model:'SWBT-1790',color:'IW3943-700'}]).length,2);
 
 const simplified=context.trialMailInfo({subject:'SWBT-1790 SU27 IW3943-700 内部全套试做 12/1 13:30 D3F',body:'试做通知'});

@@ -42,12 +42,14 @@ postHtml = post => {
     const body = String(post.originalMail || post.body || '');
     const reading = mailReadingParts(latest?.body || body);
     const trial = typeof trialMailInfo === 'function' && trialMailInfo({subject:post.title, body:latest?.body || body});
-    const matches = trial && trial.model && trial.color ? trialMatches(trial.model, trial.color) : [];
+    const matches = trial ? trialProjectMatches(trial) : [];
     const mrc = matches.length === 1 ? matches[0] : null;
-    const checkCount = mrc && Array.isArray(mrc.trialChecks) ? mrc.trialChecks.filter(item => item.status === 'done').length : 0;
+    const checks = Array.isArray(mrc?.trialChecks) ? mrc.trialChecks : [];
+    const checkCount = checks.filter(item => item.status === 'done').length;
+    const status = mrc && window.mrcProjectReadiness ? window.mrcProjectReadiness(mrc) : null;
     const mrcInfo = !trial ? '' : '<div class="notice">' + (mrc
-      ? tr('MRC','MRC','MRC') + ' · ' + esc(mrc.model) + ' / ' + esc(mrc.color) + ' · ' + checkCount + '/6 ' + tr('六項檢核','checks','kiểm tra') + ' <button type="button" data-trial-mrc="' + esc(mrc.id) + '">' + tr('查看 MRC','View MRC','Xem MRC') + '</button>'
-      : matches.length > 1 || !trial.model || !trial.color ? tr('待確認關聯','Link requires review','Cần xác nhận liên kết') : tr('尚未建立 MRC','No MRC found','Chưa có MRC')) + '</div>';
+      ? tr('MRC','MRC','MRC') + ' · ' + esc(mrc.model) + ' / ' + esc(mrc.color) + ' · ' + (checks.length === 6 ? checkCount + '/6' : tr('待確認','Pending','Chờ xác nhận')) + ' ' + tr('六項檢核','checks','kiểm tra') + ' · ' + esc(status?.label || tr('待確認','Pending','Chờ xác nhận')) + ' <button type="button" data-trial-mrc="' + esc(mrc.id) + '">' + tr('查看 MRC','View MRC','Xem MRC') + '</button>'
+      : matches.length > 1 ? tr('待確認關聯','Link requires review','Cần xác nhận liên kết') + matches.map(candidate => ' <button type="button" data-trial-mrc="' + esc(candidate.id) + '">' + esc(candidate.model) + ' / ' + esc(candidate.color) + ' · ' + esc(candidate.season || '') + '</button>').join('') : !trial.models.length || !trial.colors.length ? tr('待確認關聯','Link requires review','Cần xác nhận liên kết') : tr('尚未建立 MRC','No MRC found','Chưa có MRC')) + '</div>';
     const mentionedUsers = Array.isArray(post.mentionedUsers) ? post.mentionedUsers : [];
     card = card.replace('<p></p>', () =>
       '<div class="time">'+tr('由 ','Imported by ','Nhập bởi ')+esc(latest?.operator||post.author||'')+tr(' 匯入','','')+'</div>'+

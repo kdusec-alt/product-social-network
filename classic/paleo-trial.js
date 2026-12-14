@@ -14,11 +14,17 @@ function trialMailInfo(mail) {
  const normalized=raw.normalize('NFKC').toUpperCase().replace(/_/g, ' ');
  const models=[...new Set((normalized.match(/\b(?:SWBT|SWB|SOBT|SOB|JDB|BBB|KDB|PN)[-–]?\d{3,5}(?:[-–]\d|[A-Z]{1,2})?\b/g)||[]).map(x=>x.toUpperCase().replace(/[–‐‑]/g,'-')) )];
  const colors=[...new Set((normalized.match(/\b[A-Z]{1,3}[- ]?\d{4}[- ]?\d{3}(?:[-–]\d{3})?\b/g)||[]).map(x=>x.replace(/[–‐‑]/g,'-').replace(/[^A-Z0-9-]/g,'').replace(/^([A-Z]{1,3})[- ]?(\d{4})[- ]?(\d{3})(?:-(\d{3}))?$/,(_,prefix,n1,n2,n3)=>prefix+n1+'-'+n2+(n3?'-'+n3:''))))];
- const stageMatch=normalized.match(/(?:內部全套試做|内部全套试做|全套試做|全套试做|試做通知|试作通知|試作通知|試做|试做|試作|试作|INTERNAL\s+FSR\s+TRIAL|TRIAL\s+(?:SCHEDULE|STAGE|NOTIFICATION))/i),timeMatch=raw.match(/(?:\b\d{1,2}\/\d{1,2}(?:\s*(?:上午|下午|AM|PM)?\s*\d{1,2}:\d{2})?|\b\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?)/i),venueMatch=raw.match(/(?:D[1-4][A-Z]?|A[1-4][A-Z]?|[A-Z]\dF)\b/i);return {model:models.length===1?models[0]:'',color:colors.length===1?colors[0]:'',stage:stageMatch?/内部全套试做/i.test(stageMatch[0])?'內部全套試做':stageMatch[0]:'',time:timeMatch?.[0]||'',venue:venueMatch?.[0]||''};
+ const stageMatch=normalized.match(/(?:內部全套試做|内部全套试做|全套試做|全套试做|試做通知|试作通知|試作通知|試做|试做|試作|试作|INTERNAL\s+FSR\s+TRIAL|TRIAL\s+(?:SCHEDULE|STAGE|NOTIFICATION))/i),timeMatch=raw.match(/(?:\b\d{1,2}\/\d{1,2}(?:\s*(?:上午|下午|AM|PM)?\s*\d{1,2}:\d{2})?|\b\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?)/i),venueMatch=raw.match(/(?:D[1-4][A-Z]?|A[1-4][A-Z]?|[A-Z]\dF)\b/i);return {models,colors,season:(normalized.match(/\b(?:SP|SU|FA|HO)\d{2}\b/)||[])[0]||'',model:models.length===1?models[0]:'',color:colors.length===1?colors[0]:'',stage:stageMatch?/内部全套试做/i.test(stageMatch[0])?'內部全套試做':stageMatch[0]:'',time:timeMatch?.[0]||'',venue:venueMatch?.[0]||''};
 }
 function trialMatches(model,color,projects=readinessProjects) {
  const norm=v=>typeof window!=='undefined'&&window.mrcCode?window.mrcCode(v):String(v||'').normalize('NFKC').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
  return projects.filter(p=>norm(model)&&norm(color)&&norm(p.model)===norm(model)&&norm(p.color)===norm(color));
+}
+function trialProjectMatches(info,projects=readinessProjects) {
+ const norm=value=>String(value||'').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const models=new Set(info.models.map(norm)),colors=new Set(info.colors.map(norm)),season=norm(info.season);
+ if(!models.size||!colors.size)return [];
+ return projects.filter(project=>models.has(norm(project.model))&&colors.has(norm(project.color))&&(!season||!norm(project.season)||norm(project.season)===season));
 }
 function isMrcPost(post) {return !!post.readinessId||readinessProjects.some(p=>p.postId===post.id)||/readiness|型體就緒|sẵn sàng/i.test(post.source||'')||post.stage==='VP Model Readiness';}
 function trialTitle(rule){return rule[uiLang==='en'?3:uiLang==='vi'?4:2]}

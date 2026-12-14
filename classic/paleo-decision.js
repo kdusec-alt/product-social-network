@@ -29,6 +29,7 @@
   if(pending.length)return{state:'conditional',label:'有條件／待確認',reason:'MRC 六項尚未確認：'+pending.map(i=>i.title).join('、'),pending};
   if(formalPending.length)return{state:'conditional',label:'有條件／待確認',reason:'MRC 正式檢核尚有 '+[...new Set(formalPending.map(i=>i.unit))].join('、')+' 未完成',pending:formalPending};
   return{state:'ready',label:'可以試做',reason:'MRC 六項前置查核與正式檢核均已完成',pending:[]}}
+ window.mrcProjectReadiness=projectReadiness;
  function summaryStats(){const states=readinessProjects.map(p=>projectReadiness(p).state);return{total:readinessProjects.length,ready:states.filter(x=>x==='ready').length,conditional:states.filter(x=>x==='conditional').length,hold:states.filter(x=>x==='hold').length}}
  function canEditTrialCheck(item){const unit=activeUser?.unit||activeUnit;return activeUser?.role==='admin'||activeUnit==='管理者'||unit==='PM'||unit==='CM'||unit===item.unit}
  function checkWorkspace(project){if(!project)return `<section class="mrcCheckWorkspace"><h3>六項試做前必查</h3><p class="help">先選擇一個 MRC 型體。</p></section>`;const checks=ensureProjectChecks(project),state=projectReadiness(project),done=checks.filter(i=>i.status==='done').length;
@@ -110,7 +111,7 @@ MRC 正式檢核未完成：${sources.formalChecklist.map(i=>i.unit+' · '+i.tit
  document.addEventListener('click',e=>{const cite=e.target.closest('[data-sim-cite]');if(!cite)return;const target=posts.find(p=>p.id===cite.dataset.simCite),source=posts.find(p=>p.id===cite.dataset.simSource);if(!target||!source)return;target.comments=target.comments||[];target.comments.push({name:activeUser.name+' · '+activeUser.unit,text:'引用歷史案例 '+source.id+'（'+source.model+' / '+source.color+'）：'+source.title,time:new Date().toLocaleString('zh-TW',{timeZone:'Asia/Bangkok'})});save();render()});
  window.mrcDecisionApi=api;
  const mailRules=document.createElement('section');
- mailRules.className='card';
+ mailRules.className='card mailImportRules';
  document.querySelector('.right').append(mailRules);
  function renderMailRules(){
   const lines=uiLang==='en'?['Supports Outlook .msg messages and replies.','Trial terms include 試做 and INTERNAL FSR TRIAL.','MRC matches use model and colorway. Review ambiguous matches.','Email threads update the existing post.','Email order uses valid original sent times.','Choose All activity and search by model or colorway to find mail.']:
