@@ -53,7 +53,7 @@ postHtml = post => {
     const viewButton = (label, project, destination) => ' <button type="button" data-trial-mrc="' + esc(project.id) + '" data-destination="' + destination + '">' + label + '</button>';
     let mrcInfo = '';
     if (trial) {
-      let mrcText, checkText, state='pending';
+      let mrcText, checkText, state='pending', mrcState='pending';
       const manage=typeof activeUser!=='undefined'&&(activeUser?.role==='admin'||activeUser?.unit==='PM'||activeUser?.unit==='管理者');
       const missing=(label,action,project='',checks=false)=>'<strong class="trialMissing">'+label+'</strong>'+(manage||checks?' <button type="button" data-trial-create="'+esc(post.id)+'" data-project="'+esc(project)+'" data-checks="'+(checks?'1':'0')+'">'+action+'</button>':'');
       const createChecks=tr('建立六項檢核','Create six checks','Tạo sáu mục kiểm tra');
@@ -63,11 +63,26 @@ postHtml = post => {
         checkText = tr('檢核狀態待確認','Checklist status needs review','Cần xác nhận trạng thái kiểm tra');
       } else if (!mrc) {
         state='missing';
+        mrcState='missing';
         mrcText = missing(tr('尚未建立 MRC','No MRC found','Chưa có MRC'),tr('建立 MRC','Create MRC','Tạo MRC'));
         checkText = missing(noChecks,createChecks,'',true);
       } else {
         state='present';
-        mrcText = 'MRC · ' + esc(mrc.model) + ' / ' + esc(mrc.color) + viewButton(tr('查看 MRC','View MRC','Xem MRC'),mrc,'mrc');
+        const items=Array.isArray(mrc.items)?mrc.items:null;
+        const validItems=items?.every(item=>item&&['pending','progress','done','issue','na','open'].includes(item.status));
+        const completed=validItems?items.filter(item=>item.status==='done'||item.status==='na').length:0;
+        let progress;
+        if(!items||!validItems){
+          mrcState='pending';
+          progress=tr('正式檢核狀態待確認','Formal checklist status needs review','Cần xác nhận trạng thái kiểm tra chính thức');
+        }else if(!items.length){
+          mrcState='missing';
+          progress=tr('正式檢核尚未建立','Formal checklist not initialized','Chưa tạo danh sách kiểm tra chính thức');
+        }else{
+          mrcState=completed===items.length?'present':'missing';
+          progress=tr('正式檢核','Formal checklist','Kiểm tra chính thức')+' · '+completed+'/'+items.length+' · '+Math.round(completed/items.length*100)+'%';
+        }
+        mrcText = 'MRC · ' + esc(mrc.model) + ' / ' + esc(mrc.color) + ' · '+progress + viewButton(tr('查看 MRC','View MRC','Xem MRC'),mrc,'mrc');
         checkText = validChecks ? tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử') + ' · ' + checkCount + '/6 · ' + esc(status?.label || tr('待確認','Pending','Chờ xác nhận')) + viewButton(tr('查看檢核','View checks','Xem kiểm tra'),mrc,'checks') : missing(noChecks,createChecks,mrc.id,true);
       }
       const checkState=state==='present'&&(!validChecks||checkCount<6)?'missing':state;
@@ -76,7 +91,7 @@ postHtml = post => {
         return (old.note||old.evidence?.length||old.status!=='pending')&&(!current||old.status!==current.status||old.note!==current.note||JSON.stringify(old.evidence||[])!==JSON.stringify(current.evidence||[]));
       }))checkText+=' · '+tr('舊郵件檢核差異待處理','Historical checklist needs review','Cần rà soát kiểm tra cũ');
       const row=(content,type,icon)=>'<div class="trialStatusRow trialStatusRow--'+type+'"><span class="trialStatusIcon" aria-hidden="true">'+icon+'</span><div class="trialStatusContent">'+content+'</div></div>';
-      mrcInfo = '<div class="trialStatusPanel">'+row(mrcText,state,state==='missing'?'!':state==='present'?'✓':'?')+row(checkText,checkState,checkState==='missing'?'!':checkState==='present'?'✓':'?')+'</div>';
+      mrcInfo = '<div class="trialStatusPanel">'+row(mrcText,mrcState,mrcState==='missing'?'!':mrcState==='present'?'✓':'?')+row(checkText,checkState,checkState==='missing'?'!':checkState==='present'?'✓':'?')+'</div>';
     }
     const mentionedUsers = Array.isArray(post.mentionedUsers) ? post.mentionedUsers : [];
     card = card.replace('<p></p>', () =>

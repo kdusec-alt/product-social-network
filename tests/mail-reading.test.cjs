@@ -18,11 +18,21 @@ assert.match(statusHtml,/檢核狀態待確認/);
 context.window.classicPersistedProjects = new Map();
 statusHtml = render('trial'); assert.match(statusHtml,/尚未建立 MRC/);
 context.window.classicPersistedProjects.set('M1',{id:'M1',season:'SU27',model:'MODEL-1',color:'COLOR-1'});
-statusHtml = render('trial'); assert.match(statusHtml,/查看 MRC/); assert.match(statusHtml,/尚未建立試做六項檢核/);
+statusHtml = render('trial'); assert.match(statusHtml,/正式檢核狀態待確認/); assert.match(statusHtml,/查看 MRC/); assert.match(statusHtml,/尚未建立試做六項檢核/);
 context.window.classicPersistedProjects.get('M1').trialChecks=['sample','flow','mold','material','chemical','machine'].map(id=>({id,status:'pending'}));
 statusHtml = render('trial'); assert.match(statusHtml,/0\/6/); assert.match(statusHtml,/查看檢核/);
 context.window.classicPersistedProjects.get('M1').trialChecks[0].status='done';
 statusHtml = render('trial'); assert.match(statusHtml,/1\/6/);
+
+const project=context.window.classicPersistedProjects.get('M1');
+project.items=[];
+statusHtml=render('trial');assert.match(statusHtml,/正式檢核尚未建立/);assert.match(statusHtml,/trialStatusRow--missing/);
+project.items=[{status:'pending'},{status:'progress'},{status:'done'},{status:'na'}];
+statusHtml=render('trial');assert.match(statusHtml,/正式檢核 · 2\/4 · 50%/);assert.match(statusHtml,/trialStatusRow--missing/);
+project.items.forEach(item=>item.status='done');
+statusHtml=render('trial');assert.match(statusHtml,/正式檢核 · 4\/4 · 100%/);assert.match(statusHtml,/trialStatusRow--present/);
+for(const [language,expected] of [['en','Formal checklist'],['vi','Kiểm tra chính thức']]){context.uiLang=language;assert.ok(render('trial').includes(expected))}
+context.uiLang='zh';
 delete context.trialMailInfo;
 
 let html = render('新的內容\n'+header+'\n舊回覆');
