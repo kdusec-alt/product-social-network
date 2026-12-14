@@ -66,7 +66,18 @@
   radar.querySelectorAll('[data-change-ack]').forEach(b=>b.onclick=()=>ackChange(b.dataset.changeAck,b.dataset.changeItem));
   radar.querySelector('[data-mrc-refresh]').onclick=async()=>{await loadRecords();render()};
   radar.querySelector('[data-mrc-brief]').onclick=()=>chooseProject('brief');
-  radar.querySelectorAll('[data-mrc-edit-project]').forEach(b=>b.onclick=()=>editProject(b.dataset.mrcEditProject));
+  radar.querySelectorAll('[data-mrc-edit-project]').forEach(button=>button.onclick=()=>{
+   const projectId=button.dataset.mrcEditProject;
+   if(!readinessProjects.some(project=>project.id===projectId))return;
+   view='readiness';render();
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    const action=document.querySelector('#readinessArea [data-ready-detail="'+CSS.escape(projectId)+'"]');
+    const card=action?.closest('.readyProject');if(!card)return;
+    const header=document.querySelector('header.top, .top');
+    const offset=header?Math.max(0,header.getBoundingClientRect().bottom):0;
+    window.scrollTo({top:Math.max(0,window.scrollY+card.getBoundingClientRect().top-offset-12),behavior:'auto'});
+   }));
+  });
   radar.querySelectorAll('[data-mrc-history]').forEach(b=>b.onclick=()=>showProjectHistory(b.dataset.mrcHistory));
   radar.querySelectorAll('[data-mrc-open-workspace]').forEach(b=>b.onclick=()=>window.openMrcProject?.(b.dataset.mrcOpenWorkspace));
   radar.querySelectorAll('[data-mrc-open-unit]').forEach(b=>b.onclick=()=>{if(b.dataset.mrcOpenUnit)openReadyDetail(b.dataset.mrcOpenUnit,b.dataset.mrcUnit);else openMrcDiscussion(b.dataset.mrcPost)});
