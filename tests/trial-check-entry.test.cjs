@@ -7,3 +7,8 @@ assert.match(posts, /data-trial-check-open/);
 assert.match(posts, /method:'POST'/);
 assert.match(posts, /method:'PATCH'/);
 console.log('Independent trial checklist entry passed');
+
+assert.match(posts, /validChecks&&checkCount===6\?'present':'missing'/);
+assert.match(posts, /class="mrcCheckRow"/);
+assert.match(posts, /data-upload-trial/);
+assert.match(posts, /data-check/);

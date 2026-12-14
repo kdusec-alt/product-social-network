@@ -71,7 +71,7 @@ postHtml = post => {
         mrcText = 'MRC · ' + esc(mrc.model) + ' / ' + esc(mrc.color) + viewButton(tr('查看 MRC','View MRC','Xem MRC'),mrc);
         checkText = validChecks ? tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử') + ' · ' + checkCount + '/6 · ' + esc(status?.label || tr('待確認','Pending','Chờ xác nhận')) + viewButton(tr('查看檢核','View checks','Xem kiểm tra'),mrc) : missing(noChecks,createChecks,mrc.id,true);
       }
-      const checkState=standalone?'present':state==='present'&&!validChecks?'missing':state;
+      const checkState=standalone?(validChecks&&checkCount===6?'present':'missing'):state==='present'&&(!validChecks||checkCount<6)?'missing':state;
       if(standalone){
         checkText=tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử')+' · '+checkCount+'/6 <button type="button" data-trial-check-open="'+esc(post.id)+'">'+tr('查看檢核','View checks','Xem kiểm tra')+'</button>';
       } else if(!mrc && storedProjects && matches.length===0){
@@ -128,17 +128,42 @@ $('#posts').addEventListener('click', async event => {
       const rows=post.trialReadiness.items.map(item=>{
         const rule=rules.find(x=>x[0]===item.id);
         const title=rule?rule[uiLang==='en'?3:uiLang==='vi'?4:2]:item.title;
-        return '<div class="field" data-trial-row="'+esc(item.id)+'"><label>'+esc(title)+' · '+esc(item.unit)+'</label><select data-status><option value="pending" '+(item.status==='pending'?'selected':'')+'>'+tr('待確認','Pending','Chờ xác nhận')+'</option><option value="issue" '+(item.status==='issue'?'selected':'')+'>'+tr('異常','Issue','Có vấn đề')+'</option><option value="done" '+(item.status==='done'?'selected':'')+'>'+tr('已確認','Confirmed','Đã xác nhận')+'</option></select><textarea data-note>'+esc(item.note||'')+'</textarea><button type="button" class="quick" data-save-trial="'+esc(item.id)+'">'+tr('儲存','Save','Lưu')+'</button></div>';
+        const description=item.id==='sample'?tr('PCC 確認鞋外觀與品質，請填寫確認結果或上傳照片；如發現品質缺點，請註明具體缺點內容。','PCC to verify shoe appearance and quality. Please record the inspection results or upload photos. Any quality defects found must be clearly documented.','PCC xác nhận ngoại quan và chất lượng giày. Vui lòng ghi chú kết quả kiểm tra hoặc tải lên hình ảnh. Nếu phát hiện lỗi chất lượng, cần ghi rõ nội dung lỗi.'):(item.rule||rule?.[5]||'');
+        const evidence=Array.isArray(item.evidence)?item.evidence:[];
+        return '<article class="mrcCheckRow" data-trial-row="'+esc(item.id)+'"><div><label class="mrcCheckTitle"><input type="checkbox" data-check '+(item.status==='done'?'checked':'')+'><span>'+esc(title)+' <small>@'+esc(item.unit)+'</small></span></label><p>'+esc(description)+'</p><textarea class="mrcCheckNote" data-note placeholder="'+tr('補充說明／簽核或點收編號','Notes / approval or receipt reference','Ghi chú / mã phê duyệt hoặc biên nhận')+'">'+esc(item.note||'')+'</textarea><div class="mrcCheckMeta">'+(item.updatedBy?tr('最近回報','Last update','Cập nhật bởi')+'：'+esc(item.updatedBy)+' · '+esc(item.updatedAt||''):tr('尚未回報','Not reported yet','Chưa cập nhật'))+'</div><div class="mrcCheckEvidence">'+evidence.map(file=>'<a href="../api/classic-attachments/'+encodeURIComponent(file.attachmentId)+'" target="_blank" rel="noopener"><img loading="lazy" src="../api/classic-attachments/'+encodeURIComponent(file.attachmentId)+'" alt="'+esc(file.name)+'"><span>'+esc(file.name)+'</span><small>'+esc(file.uploadedBy||'')+' · '+esc(file.uploadedAt||'')+'</small></a>').join('')+'</div></div><div class="mrcCheckTools"><select data-status><option value="pending" '+(item.status==='pending'?'selected':'')+'>'+tr('待確認','Pending','Chờ xác nhận')+'</option><option value="issue" '+(item.status==='issue'?'selected':'')+'>'+tr('未就緒／異常','Issue','Chưa sẵn sàng')+'</option><option value="done" '+(item.status==='done'?'selected':'')+'>'+tr('已確認','Confirmed','Đã xác nhận')+'</option></select><button type="button" data-save-trial="'+esc(item.id)+'">'+tr('儲存紀錄','Save note','Lưu ghi chú')+'</button><label>＋ '+tr('照片','Photo','Ảnh')+'<input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp" data-upload-trial="'+esc(item.id)+'"></label></div></article>';
       }).join('');
-      modal(tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử'),rows,'trial-independent');
+      modal(tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử'),'<section class="mrcCheckWorkspace">'+rows+'</section>','trial-independent');
       document.querySelector('#submitModal').textContent=tr('關閉','Close','Đóng');
-      document.querySelector('#modalContent').onclick=async e=>{
+      const content=document.querySelector('#modalContent');
+      content.onchange=async e=>{
+        const row=e.target.closest('[data-trial-row]');if(!row)return;
+        if(e.target.matches('[data-check]'))row.querySelector('[data-status]').value=e.target.checked?'done':'pending';
+        if(e.target.matches('[data-status]'))row.querySelector('[data-check]').checked=e.target.value==='done';
+        if(!e.target.matches('[data-upload-trial]'))return;
+        const file=e.target.files?.[0];if(!file)return;
+        const input=e.target;input.disabled=true;
+        try{
+          const params=new URLSearchParams({post:post.id,trialItem:input.dataset.uploadTrial,name:file.name,mime:file.type});
+          const response=await fetch('../api/classic-attachments?'+params,{method:'POST',headers:{'content-type':file.type},body:file});
+          const result=await response.json();if(!response.ok)throw Error(result.error);
+          const item=post.trialReadiness.items.find(x=>x.id===input.dataset.uploadTrial);
+          item.evidence||=[];item.evidence.push({attachmentId:result.id,name:result.name,mime:result.mime,size:result.size,uploadedAt:result.uploadedAt,uploadedBy:result.uploadedBy});post.trialReadiness.revision=result.revision;
+          window.acceptClassicRecord?.({id:post.id,data:post});
+          const link=document.createElement('a');link.href='../api/classic-attachments/'+encodeURIComponent(result.id);link.target='_blank';link.rel='noopener';
+          const img=document.createElement('img');img.src=link.href;img.alt=file.name;link.append(img,document.createTextNode(file.name));row.querySelector('.mrcCheckEvidence').append(link);
+          toast(tr('照片已儲存','Photo saved','Đã lưu ảnh'));
+        }catch(error){toast(error.message)}finally{input.disabled=false;input.value=''}
+      };
+      content.onclick=async e=>{
         const button=e.target.closest('[data-save-trial]');if(!button)return;
         const row=button.closest('[data-trial-row]');button.disabled=true;
         try{
           const response=await fetch('../api/classic-trial/'+encodeURIComponent(post.id),{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({revision:post.trialReadiness.revision,itemId:button.dataset.saveTrial,status:row.querySelector('[data-status]').value,note:row.querySelector('[data-note]').value})});
           const record=await response.json();if(!response.ok)throw Error(record.error);
-          Object.assign(post,record.data);window.acceptClassicRecord?.(record);toast(tr('已儲存','Saved','Đã lưu'));
+          Object.assign(post,record.data);window.acceptClassicRecord?.(record);
+          const item=post.trialReadiness.items.find(x=>x.id===button.dataset.saveTrial);
+          row.querySelector('.mrcCheckMeta').textContent=tr('最近回報','Last update','Cập nhật bởi')+'：'+item.updatedBy+' · '+item.updatedAt;
+          render();toast(tr('已儲存','Saved','Đã lưu'));
         }catch(error){toast(error.message)}finally{button.disabled=false}
       };
     };

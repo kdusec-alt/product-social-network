@@ -341,7 +341,7 @@ async function handleApi(request,env,url) {
     if(postRecord.deleted)return err('貼文已刪除',404);
     const trialItem=trialItemId?postRecord.data?.trialReadiness?.items?.find(item=>item.id===trialItemId):null;
     if(trialItemId&&!trialItem)return err('找不到對應的試做查核項目',404);
-    if(trialItemId&&user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==trialItem.unit)return err('僅 CM、負責單位或 PM 可附加查核照片',403);
+    if(trialItemId&&postRecord.actorId!==user.id&&user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==trialItem.unit)return err('僅 CM、負責單位或 PM 可附加查核照片',403);
     if(!trialItemId&&postRecord.actorId!==user.id&&user.role!=='admin')return err('只有發文者或管理者可新增郵件圖片',403);
     const length=Number(request.headers.get('content-length')||0);if(length>8*1024*1024)return err('單張圖片上限 8 MB',413);
     const data=await readRequestBytes(request,8*1024*1024);if(!data.byteLength)return err('圖片大小需大於 0 且不超過 8 MB',413);

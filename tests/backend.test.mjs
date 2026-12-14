@@ -140,3 +140,12 @@ const changed=await req('/api/classic-trial/MAIL-INDEPENDENT','owner-id','owner@
 assert.equal(changed.status,200);
 assert.equal((await createTrial()).data.data.trialReadiness.items[0].note,'checked');
 console.log('Independent trial checklist creation, retry and permissions passed');
+const evidenceUrl='https://test.example/api/classic-attachments?post=MAIL-INDEPENDENT&trialItem=sample&name=shoe.png&mime=image%2Fpng';
+const evidenceHeaders={'oai-authenticated-user-id':'owner-id','oai-authenticated-user-email':'owner@example.invalid','origin':'https://test.example','content-type':'image/png'};
+const evidenceResponse=await app.fetch(new Request(evidenceUrl,{method:'POST',headers:evidenceHeaders,body:new Uint8Array([137,80,78,71])}),env);
+assert.equal(evidenceResponse.status,201);
+const evidence=await evidenceResponse.json();
+const afterEvidence=await createTrial();
+assert.equal(afterEvidence.data.data.trialReadiness.items[0].evidence[0].attachmentId,evidence.id);
+assert.equal(afterEvidence.data.data.trialReadiness.items[0].note,'checked');
+console.log('Independent checklist photo and note persistence passed');
