@@ -309,6 +309,28 @@ async function handleApi(request,env,url) {
     }
     return err('資料已變更，請重試',409);
   }
+  const unitPath=path.match(/^\/api\/classic-mrc\/([a-zA-Z0-9_-]+)\/unit-applicability$/);
+  if(unitPath&&method==='POST'){
+    const input=await body(request),unit=s(input.unit,40);
+    if(user.role!=='admin'&&user.unit!=='PM')return err('只有 PM 或管理員可變更適用單位',403);
+    if(!formalUnits.includes(unit)||typeof input.excluded!=='boolean')return err('單位或狀態不正確',400);
+    const key='classic/projects/'+unitPath[1]+'.json';
+    for(let attempt=0;attempt<5;attempt++){
+      const stored=await env.BUCKET.get(key);if(!stored)return err('找不到 MRC',404);
+      const record=JSON.parse(await stored.text());if(record.deleted)return err('找不到 MRC',404);
+      if(!Array.isArray(record.data.items)||!record.data.items.some(item=>item.unit===unit))return err('找不到單位檢核',404);
+      const before={...(record.data.excludedUnits||{})};
+      if(input.excluded===!!before[unit])return json(record);
+      const after={...before};
+      if(input.excluded)after[unit]={by:user.display_name,byId:user.id,at:now()};else delete after[unit];
+      record.data.excludedUnits=after;record.updatedAt=now();
+      if(!await savePost(env.BUCKET,key,stored,record))continue;
+      await recordClassicRevision(env,user,'projects',record.id,{excludedUnits:before},{excludedUnits:after},input.excluded?'單位檢核不適用':'恢復單位檢核');
+      await audit(env,user,'mrc_unit_applicability','classic_project',record.id,{unit,excluded:input.excluded});
+      return json(record);
+    }
+    return err('資料已變更，請重試',409);
+  }
   const mrcCheckPath=path.match(/^\/api\/classic-mrc\/([a-zA-Z0-9_-]+)\/checks$/);
   if(mrcCheckPath&&method==='POST'){
     if(user.role!=='admin'&&user.unit!=='PM')return err('僅 PM 或管理者可建立檢核',403);
@@ -514,11 +536,12 @@ async function handleApi(request,env,url) {
     }
     let data=entry;
     if(kind==='projects'){
-      data={...entry,trialChecks:previous?previous.data.trialChecks:newMrcTrialChecks(),trialChecksRevision:Number(previous?.data?.trialChecksRevision)||0};
+      data={...entry,excludedUnits:previous?.data?.excludedUnits||{},trialChecks:previous?previous.data.trialChecks:newMrcTrialChecks(),trialChecksRevision:Number(previous?.data?.trialChecksRevision)||0};
       if(previous&&user.role!=='admin'&&user.unit!=='PM'){
         const safe={...previous.data,...entry};
         for(const field of ['model','code','color','colorway','factory','season','td','pm','trialDate','launch','note','modelId'])safe[field]=previous.data?.[field];
         safe.items=previous.data?.items||[];
+        safe.excludedUnits=previous.data?.excludedUnits||{};
         data={...safe,trialChecks:previous.data.trialChecks,trialChecksRevision:Number(previous.data?.trialChecksRevision)||0};
       }
     }

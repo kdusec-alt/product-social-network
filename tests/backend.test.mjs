@@ -175,3 +175,19 @@ for(const result of repaired){
 assert.equal((await repair()).data.data.items.length,repaired[0].data.data.items.length);
 assert.equal((await req('/api/classic-mrc/'+project.id+'/formal-init','owner-id','owner@example.invalid','POST')).status,409);
 console.log('Imported MRC formal template creation, safe repair, concurrency and authorization passed');
+
+const unitPath='/api/classic-mrc/'+auto.id+'/unit-applicability';
+const unitChange=(who,email,excluded)=>req(unitPath,who,email,'POST',{unit:'DCC',excluded});
+assert.equal((await unitChange('demo1-id','demo1@example.com',true)).status,403);
+const beforeUnit=(await repair()).data;
+const cancelled=await unitChange('owner-id','owner@example.invalid',true);
+assert.equal(cancelled.status,200);
+assert.ok(cancelled.data.data.excludedUnits.DCC);
+assert.deepEqual(cancelled.data.data.items,beforeUnit.data.items);
+const staleSave=await req('/api/classic-state/projects/'+auto.id,'owner-id','owner@example.invalid','PUT',beforeUnit.data);
+assert.ok(staleSave.data.data.excludedUnits.DCC);
+const restored=await unitChange('owner-id','owner@example.invalid',false);
+assert.equal(restored.status,200);
+assert.equal(restored.data.data.excludedUnits.DCC,undefined);
+assert.deepEqual(restored.data.data.items,beforeUnit.data.items);
+console.log('Unit applicability permissions, history-safe restore and stale save passed');

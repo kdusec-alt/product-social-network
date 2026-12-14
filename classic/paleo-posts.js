@@ -68,7 +68,7 @@ postHtml = post => {
         checkText = missing(noChecks,createChecks,'',true);
       } else {
         state='present';
-        const items=Array.isArray(mrc.items)?mrc.items:null;
+        const items=Array.isArray(mrc.items)?mrc.items.filter(item=>!mrc.excludedUnits?.[item.unit]):null;
         const validItems=items?.every(item=>item&&['pending','progress','done','issue','na','open'].includes(item.status));
         const completed=validItems?items.filter(item=>item.status==='done'||item.status==='na').length:0;
         let progress;
