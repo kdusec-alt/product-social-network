@@ -170,7 +170,7 @@
     unlinkedPosts=unresolved;
     return [...map.values()].sort((a,b)=>a.model.localeCompare(b.model)||a.color.localeCompare(b.color));
   }
-  // These labels are display-only hints, never a rule for merging source records.
+  // Quality terms identify candidates. They are never used to merge source records.
   const defectTerms=[
     {id:'debond',label:['脫膠','Delamination','Bong keo'],aliases:['脫膠','脱胶','開膠','开胶','剝離','剥离','debond','debonding','delamination','delaminate','bong keo','bong de']},
     {id:'wrinkle',label:['皺褶','Wrinkles','Nhăn'],aliases:['皺褶','皱褶','皺紋','皱纹','起皺','起皱','wrinkle','wrinkles','wrinkling','crease','creases','nep nhan','bi nhan']},
@@ -184,21 +184,90 @@
     {id:'glue',label:['溢膠','Excess glue','Tràn keo'],aliases:['溢膠','溢胶','膠水外溢','胶水外溢','excess glue','glue overflow','cement bleeding','tran keo','lem keo']},
     {id:'dimension',label:['尺寸不符','Size mismatch','Sai kích thước'],aliases:['尺寸不符','尺寸異常','尺寸异常','尺寸偏差','size mismatch','size deviation','wrong size','sai kich thuoc','lech kich thuoc']}
   ];
-  const similarityStop=new Set(['issue','problem','quality','please','confirm','review','update','status','check','testing','result','email','outlook','please','thanks','thank','before','after','this','that','with','from','have','their','your','into','noted','team','mrc','kiem','kiemtra','kiem tra','van','de','tinh','hinh','nguyen','nhan','cho','vui','long','theo','nhu','sau','truoc','da','duoc','nhung','va','cua','trong','giay','mau','phan','hoi','thong','tin']);
-  const simFold=value=>String(value??'').normalize('NFKC').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
-  const termHit=(text,alias)=>{
-    const word=simFold(alias);
-    if(/[\p{Script=Han}]/u.test(word))return text.includes(word);
-    return (' '+text.replace(/[^\p{L}\p{N}]+/gu,' ')+' ').includes(' '+word.replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ');
-  };
+  const simFold=value=>String(value??'').normalize('NFKC').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+  const qualityWords=text=>' '+text.replace(/[^\p{L}\p{N}]+/gu,' ')+' ';
+  const compileTerms=terms=>terms.map(term=>({...term,aliases:term.aliases.map(alias=>{
+    const folded=simFold(alias);
+    return /\p{Script=Han}/u.test(folded)?{han:folded}:{words:qualityWords(folded).trim()};
+  })}));
+  const hits=(terms,text,words)=>terms.filter(term=>term.aliases.some(alias=>alias.han?text.includes(alias.han):words.includes(' '+alias.words+' ')));
+  const parts=compileTerms([
+    {id:'outsole',label:['大底','Outsole','Đế ngoài'],aliases:['大底','外底','橡膠底','鞋底','outsole','outsoles','de ngoai','de giay','de cao su']},
+    {id:'midsole',label:['中底','Midsole','Đế giữa'],aliases:['中底','midsole','midsoles','de giua']},
+    {id:'upper',label:['鞋面','Upper','Thân giày'],aliases:['鞋面','shoe upper','upper','uppers','than giay','mu giay']},
+    {id:'heel',label:['後跟','Heel','Gót'],aliases:['後跟','后跟','鞋跟','heel','heels','got giay','got']},
+    {id:'toe',label:['鞋頭','Toe','Mũi giày'],aliases:['鞋頭','鞋头','前掌','toe','toe box','mui giay']},
+    {id:'lining',label:['內裡','Lining','Lớp lót'],aliases:['內裡','内里','里布','內襯','lining','lop lot']},
+    {id:'sidewall',label:['側牆','Sidewall','Thành đế'],aliases:['側牆','侧墙','側邊','sidewall','thanh de']}
+  ]);
+  const processes=compileTerms([
+    {id:'stockfit',label:['底加','Stock fitting','Gia công đế'],aliases:['底加','stockfit','stockfitting','stock fitting','gia cong de']},
+    {id:'assembly',label:['成型','Assembly','Gò ráp'],aliases:['成型','成形','assembly','go rap','go de']},
+    {id:'buff',label:['打磨','Buffing','Mài'],aliases:['打磨','粗磨','buffing','abrasion prep','mai be mat']},
+    {id:'press',label:['壓合','Pressing','Ép dán'],aliases:['壓合','压合','pressing','ep dan']},
+    {id:'paint',label:['噴漆','Painting','Phun sơn'],aliases:['噴漆','喷漆','spray paint','painting','phun son']},
+    {id:'mold',label:['射出','Injection molding','Ép phun'],aliases:['射出','注塑','injection molding','injection moulding','ep phun']}
+  ]);
+  const defects=compileTerms([...defectTerms,
+    {id:'adhesion',label:['黏著不良','Poor adhesion','Bám dính kém'],aliases:['黏著不良','粘著不良','黏著不足','黏合不良','貼合不良','貼合異常','poor adhesion','weak adhesion','adhesion failure','adhesion failed','bond failure','bond strength below spec','bam dinh kem','do bam dinh khong dat']},
+    {id:'pull',label:['拉力不合格','Failed pull test','Lực kéo không đạt'],aliases:['拉力不足','拉力不合格','拉力未達','拉力低於','拉力不達標','拉力偏低','pull test failed','failed pull test','pull strength below','pull force below','tensile test failed','luc keo khong dat','luc keo duoi']},
+    {id:'transfer',label:['移染','Color transfer','Lem màu'],aliases:['移染','染色轉移','掉色沾染','color transfer','colour transfer','dye transfer','dye migration','lem mau','nhiem mau','lan mau']},
+    {id:'deform',label:['變形','Deformation','Biến dạng'],aliases:['變形','变形','翹曲','翘曲','deformed','deformation','warping','warped','bien dang','cong venh']}
+  ].map(term=>term.id==='stain'?{...term,aliases:[...term.aliases,'髒汙','污染','dinh ban']}:term));
+  const materials='transparent rubber|rubber|cao su|透明橡膠|橡膠|橡胶|RB|RS|TPU|PU|EVA|PHYLON|PVC|PET|PA|PE|nylon|尼龍|皮革|leather';
+  const interfacePattern=new RegExp('(?<![a-z0-9])('+materials+')\\s*(?:[/／↔–—-]|与|與|和|对|對|to|and|va)\\s*('+materials+')(?![a-z0-9])','gi');
+  const materialCode=value=>/^(?:rubber|cao su|橡膠|橡胶)$/.test(value)?'RB':/^(?:transparent rubber|透明橡膠)$/.test(value)?'TRANSPARENT RUBBER':value.toUpperCase();
+  const mailBoundary=/^\s*(?:[-_ ]{2,}(?:original message|forwarded message|原始郵件|原始邮件|转发邮件|轉寄郵件|thu goc)[-_ ]*|on .+ wrote:\s*$|vao .+ da viet:\s*$|(?:disclaimer|confidentiality notice|免責聲明|免责声明|tuyen bo mien tru)\s*(?:[:：]|$)|this (?:e-?mail|message).*(?:confidential|privileged)|本電子郵件及其附件|(?:best regards|kind regards|regards|sincerely|thanks|thank you|tks|cam on|tran trong|kinh chao|敬上|此致)\s*[,，!！]?\s*$|--\s*$)/i;
+  const senderHeader=/^\s*(?:from|寄件者|寄件人|發件人|发件人|tu)\s*:/i;
+  const mailHeader=/^\s*(?:from|sent|date|to|cc|subject|寄件者|寄件人|發件人|发件人|寄件日期|發送日期|收件者|收件人|主旨|副本|tu|ngay gui|den|chu de)\s*:/i;
+  function qualityClauses(value){
+    const lines=simFold(value).slice(0,12000).replace(/\r\n?/g,'\n').split('\n'),result=[];
+    for(const [i,line] of lines.entries()){
+      if(mailBoundary.test(line))break;
+      if(senderHeader.test(line)&&lines.slice(i+1,i+5).some(next=>mailHeader.test(next)))break;
+      if(/^\s*>/.test(line)||mailHeader.test(line)||!line.trim())continue;
+      if(/(?:會議|会议|meeting|cuoc hop|hop team|周[一二三四五六日]|週[一二三四五六日])/.test(line)&&!/(?:發現|发现|出現|出现|failed|observed|found|phat hien)/.test(line))continue;
+      result.push(...line.split(/[。！？!?；;，,]|\.(?=\s|$)|\s+\b(?:but|however|nhung|tuy nhien)\b\s+|(?:但是|但其|然而)/));
+    }
+    return result;
+  }
+  const nonFailure=/(?:未發現|未发现|未見|未见|未出現|未出现|未檢出|未检出|未測|未测|無(?:[^。；]{0,12})?(?:脫膠|開膠|色差|移染|變形|污染|髒污|髒汙)|沒有|没有|無異常|无异常|無開膠|無脫膠|無色差|無變形|無髒|無移染|已通過|已通过|(?<!不)合格(?!率)|正常|(?<!未)(?<!不)[達达][標标]|請|请|要求|安排測試|安排测试|安排復測|安排复测|待確認|待确认|待測|待测|是否|預防|预防|可能|\b(?:no|not observed|not found|not detected|not failed|not present|not reproduced|without|passed|pass|normal|met (?:the )?spec|within spec|please|request(?:ed)?|pending|to be tested|will test|test planned|potential|suspected|kiem tra|khong phat hien|khong co|khong bi|binh thuong|da dat|yeu cau|vui long|can kiem tra|chua kiem tra)\b)/;
   function similarityFeatures(event){
     const post=event.post;
-    const content=[event.title,event.body,...(Array.isArray(post?.comments)?post.comments:[]).map(comment=>comment?commentText(comment):'')].filter(Boolean).join(' ').slice(0,12000);
-    const text=simFold(content),features=new Set();
-    for(const term of defectTerms)if(term.aliases.some(alias=>termHit(text,alias)))features.add('d:'+term.id);
-    const words=text.match(/[a-z]{4,}|[\p{Script=Han}]{2,12}/gu)||[];
-    for(const word of words.slice(0,250))if(!similarityStop.has(word))features.add('w:'+word);
-    return features;
+    const mailBody=post?.mailLatest?.body||post?.originalMail;
+    const texts=[mailBody||event.body,...(Array.isArray(post?.comments)?post.comments.map(comment=>comment?commentText(comment):''):[])];
+    const evidence=[];
+    for(const text of texts)for(const clause of qualityClauses(text)){
+      if(nonFailure.test(clause))continue;
+      const words=qualityWords(clause),modes=hits(defects,clause,words);
+      if(!modes.length)continue;
+      const testMention=/(?:測試|测试|試驗|试验|檢查|检查|\b(?:test|tests|testing|thu nghiem)\b)/.test(clause);
+      const observed=/(?:發現|发现|出現|出现|確認|确认|不合格|不達|不达|低於|低于|失敗|失败|\b(?:observed|found|failed|failure|below|phat hien|khong dat)\b)/.test(clause);
+      if(testMention&&!observed&&!modes.some(mode=>mode.id==='pull'||mode.id==='adhesion'))continue;
+      const locations=hits(parts,clause,words),steps=hits(processes,clause,words);
+      const interfaces=new Set([...clause.matchAll(interfacePattern)]
+        .map(match=>[materialCode(match[1]),materialCode(match[2])])
+        .filter(([a,b])=>a!==b).map(pair=>pair.sort().join('/')));
+      if(!locations.length&&!interfaces.size)continue;
+      for(const mode of modes)evidence.push({mode,locations,steps,interfaces});
+    }
+    return evidence;
+  }
+  const featureKeys=evidence=>new Set(evidence.flatMap(({mode,locations,interfaces})=>[
+    ...locations.map(part=>mode.id+':part:'+part.id),
+    ...[...interfaces].map(pair=>mode.id+':interface:'+pair)
+  ]));
+  function sharedEvidence(a,b,language){
+    if(a.mode.id!==b.mode.id)return null;
+    const interfaces=[...a.interfaces].filter(pair=>b.interfaces.has(pair));
+    const locations=a.locations.filter(part=>b.locations.some(other=>other.id===part.id));
+    if(a.interfaces.size&&b.interfaces.size&&!interfaces.length)return null;
+    if(a.locations.length&&b.locations.length&&!locations.length)return null;
+    if(!interfaces.length&&!locations.length)return null;
+    const steps=a.steps.filter(step=>b.steps.some(other=>other.id===step.id));
+    const interfaceLabel=['界面','interface','bề mặt tiếp giáp'][language];
+    return {score:1+interfaces.length*4+locations.length*2+steps.length,
+      reasons:[a.mode.label[language],...interfaces.map(pair=>pair+' '+interfaceLabel),...locations.map(part=>part.label[language]),...steps.map(step=>step.label[language])]};
   }
   function buildSimilarityIndex(products){
     const rows=[],byFeature=new Map(),byIdentity=new Map(),seen=new Set();
@@ -207,8 +276,8 @@
         event.kind==='mrc'?'m:'+event.sourceKind+':'+event.sourceId+':'+event.unit+':'+event.title+':'+event.at:null;
       if(!identity||seen.has(identity))continue;
       seen.add(identity);
-      const features=similarityFeatures(event);if(!features.size)continue;
-      const row={identity,product,event,features},i=rows.push(row)-1;byIdentity.set(identity,row);
+      const evidence=similarityFeatures(event),features=featureKeys(evidence);if(!features.size)continue;
+      const row={identity,product,event,evidence,features},i=rows.push(row)-1;byIdentity.set(identity,row);
       for(const feature of features){if(!byFeature.has(feature))byFeature.set(feature,[]);byFeature.get(feature).push(i)}
     }
     return {rows,byFeature,byIdentity};
@@ -220,7 +289,8 @@
       const source=event.kind==='post'&&event.post?.id?'p:'+event.post.id:
         event.kind==='mrc'?'m:'+event.sourceKind+':'+event.sourceId+':'+event.unit+':'+event.title+':'+event.at:null;
       if(!source)continue;
-      const features=index.byIdentity.get(source)?.features||similarityFeatures(event);
+      const sourceRow=index.byIdentity.get(source);
+      const evidence=sourceRow?.evidence||similarityFeatures(event),features=sourceRow?.features||featureKeys(evidence);
       const sourceTime=Date.parse(event.at),candidates=new Set();
       for(const feature of features){
         const rows=index.byFeature.get(feature)||[];
@@ -232,14 +302,12 @@
         const row=index.rows[i];if(row.identity===source)continue;
         const candidateTime=Date.parse(row.event.at);
         if(Number.isFinite(sourceTime)&&Number.isFinite(candidateTime)&&candidateTime>sourceTime)continue;
-        const defects=[],keywords=[];
-        for(const feature of features)if(row.features.has(feature)){
-          if(feature.startsWith('d:')){const term=defectTerms.find(item=>item.id===feature.slice(2));if(term)defects.push(term.label[language])}
-          else if(feature.startsWith('w:'))keywords.push(feature.slice(2));
+        for(const observed of evidence)for(const historical of row.evidence){
+          const match=sharedEvidence(observed,historical,language);
+          if(match&&(!best.has(row.identity)||best.get(row.identity).score<match.score)){
+            best.set(row.identity,{...row,...match});
+          }
         }
-        if(!defects.length&&keywords.length<2)continue;
-        const score=defects.length*3+Math.min(keywords.length,3);
-        if(!best.has(row.identity)||best.get(row.identity).score<score)best.set(row.identity,{...row,score,reasons:defects.length?defects:keywords.slice(0,3)});
       }
     }
     return [...best.values()].sort((a,b)=>b.score-a.score||String(b.event.at).localeCompare(String(a.event.at))).slice(0,3);
@@ -247,7 +315,7 @@
   function renderSimilar(product,index){
     const rows=similarEvents(product,index);if(!rows.length)return '';
     const label=lang()==='en'?'Similar historical issues (reference)':lang()==='vi'?'Vấn đề tương tự trước đây (tham khảo)':'相似歷史問題（僅供參考）';
-    const basis=lang()==='en'?'Shared terms':lang()==='vi'?'Từ khóa chung':'關聯依據';
+    const basis=lang()==='en'?'Matching evidence':lang()==='vi'?'Bằng chứng tương đồng':'關聯依據';
     return '<details class="kbRelated"><summary>'+label+' · '+rows.length+'</summary>'+rows.map(row=>{
       const event=row.event,button=event.kind==='post'
         ? '<button class="kbSourceButton" type="button" data-kb-open-post="'+escHtml(event.post.id)+'">'+t('original')+'</button>'

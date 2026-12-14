@@ -4,8 +4,8 @@ let text=input.replace("  area.addEventListener('input'", "  window.api={buildPr
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const base={id:'one',model:'M-1000',color:'AB1234-001',title:'同樣標題',body:'鞋底脫膠',author:'Person',time:'2026/12/01',source:'Outlook MSG',status:'closed',comments:[{name:'A',text:'需要復測',time:'a'}]};
 const clone={...base,id:'two',comments:[{name:'B',text:'不同回覆',time:'b'}]};
-const en={...base,id:'three',model:'M-2000',color:'AB1234-002',title:'Outsole delamination',body:'Debonding defect',comments:[]};
-const vi={...base,id:'four',model:'M-3000',color:'AB1234-003',title:'Bong keo đế giày',body:'Kiểm tra lỗi bong keo',comments:[]};
+const en={...base,id:'three',model:'M-2000',color:'AB1234-002',title:'Outsole delamination',body:'Outsole debonding defect',comments:[]};
+const vi={...base,id:'four',model:'M-3000',color:'AB1234-003',title:'Bong keo đế giày',body:'Phát hiện bong keo đế giày',comments:[]};
 const other={...base,id:'five',model:'M-4000',color:'AB1234-004',title:'Order planning',body:'Confirm tomorrow',comments:[]};
 const snapshot=JSON.stringify([base,clone,en,vi,other]);
 const context={document:{querySelector:()=>({})},window:{},posts:[base,clone,en,vi,other],readinessProjects:[],uiLang:'zh',esc,activeUser:null,console};
@@ -57,7 +57,7 @@ api.setSearch('AB1234-001');
 assert.equal(api.matchingProducts().find(x=>x.model==='M-1000').visibleEvents.length,2,'model/color search remains intact');
 api.setStage('mrc');assert.equal(api.matchingProducts().find(x=>x.model==='M-1000').visibleEvents.length,0);
 api.setStage('all');api.setSearch('');
-const mrcProject={id:'project-1',model:'M-5000',color:'AB1234-005',items:[{id:'check1',unit:'QM',zh:'鞋底脫膠',status:'issue',note:'確認剝離'}]};
+const mrcProject={id:'project-1',model:'M-5000',color:'AB1234-005',items:[{id:'check1',unit:'QM',zh:'鞋底脫膠',status:'issue',note:'確認鞋底剝離'}]};
 context.readinessProjects=[mrcProject];
 const withMrc=api.buildProducts(),mrc=withMrc.find(x=>x.model==='M-5000'),mrcIndex=api.buildSimilarityIndex(withMrc);
 assert.ok(mrc.events.some(x=>x.kind==='mrc'));
@@ -117,8 +117,54 @@ assert.ok(!html.includes('<img src=x onerror=alert(1)>'),'suggestions escaped');
 const css=fs.readFileSync('classic/paleo.css','utf8');
 assert.ok(css.includes('body[data-theme="dark"] .kbRelated'),'existing dark-mode styles cover related references');
 assert.ok(fs.readFileSync('classic/index.html','utf8').includes('.kbRelated{'),'existing light-mode styles cover related references');
+// Isolate pairs so a third recommendation cannot hide a false positive.
+function compare(source, candidate) {
+  const product = (id, body, at) => ({
+    key:id, events:[{kind:'post',post:{id},body,at,title:'周三廠型體團隊會議'}]
+  });
+  const current=product('current', source, '2026-12-10');
+  const past=product('past', candidate, '2026-12-01');
+  return api.similarEvents(current,api.buildSimilarityIndex([current,past]));
+}
+const pairs=[
+  ['開膠','底加發現大底 RB/TPU 開膠','Outsole RB-to-TPU delamination observed during stock fitting','TPU/EVA outsole delamination during stock fitting'],
+  ['黏著','成型鞋面黏著不良','Poor adhesion observed on the upper during assembly','Poor adhesion on the outsole during assembly'],
+  ['拉力','大底 RB/TPU 拉力不合格','RB/TPU outsole pull test failed','RB/TPU outsole pull test passed'],
+  ['色差','噴漆鞋面色差','Phát hiện lệch màu thân giày','Không phát hiện lệch màu thân giày'],
+  ['移染','內裡發現移染','Color transfer on the lining','Color transfer on the toe'],
+  ['髒汙','鞋頭髒汙','Vết bẩn mũi giày','沒有發現鞋頭髒汙'],
+  ['變形','射出中底出現變形','Injection molding midsole deformation','Please check for midsole deformation']
+];
+for(const [mode,source,positive,negative] of pairs){
+  assert.equal(compare(source,positive).length,1,mode+' affirmative, contextual evidence');
+  assert.equal(compare(source,negative).length,0,mode+' incompatible or non-failure');
+}
+assert.equal(compare('大底 RB/TPU 拉力未達標','RB/TPU outsole pull test failed').length,1);
+const bonding='底加發現大底 RB/TPU 開膠';
+const recommendation=compare(bonding,'Outsole TPU/RB delamination observed during stock fitting')[0];
+assert.ok(recommendation.reasons.includes('RB/TPU 界面')&&recommendation.reasons.includes('底加'));
+for(const candidate of [
+  '周三廠型體團隊會議\n成型鞋面出現色差',
+  '周三廠型體團隊會議\n下週三確認出席名單',
+  '開膠、拉力、色差',
+  '大底拉力正常；請提供大底 RB/TPU 開膠測試',
+  'RB/TPU outsole delamination was not observed',
+  '大底未發現 RB/TPU 開膠',
+  '大底 RB/TPU 開膠測試已完成',
+  'RB/TPU outsole delamination test scheduled',
+  '周三開會\n-----Original Message-----\n'+bonding,
+  '確認收到\n寄件者: Alice\n寄件日期: 周三\n'+bonding,
+  '確認收到\n寄件者：Alice\n收件者：Bob\n'+bonding,
+  '確認收到\n> '+bonding,
+  '確認收到\nBest regards,\n'+bonding,
+  '確認收到\nDisclaimer: internal only\n'+bonding,
+  '確認收到\nSubject: '+bonding,
+  '大底已通過檢查。鞋面出現開膠。'
+]) assert.equal(compare(bonding,candidate).length,0,candidate);
+assert.equal(compare(bonding,'Outsole RB/TPU delamination was observed. The retest passed.').length,1,'separate retest does not erase an observed failure');
+console.log('PASS seven quality issue families, cross-model evidence, incompatible interfaces, polarity and email noise');
 const scaleStart=Date.now();
-context.posts=Array.from({length:500},(_,i)=>({...base,id:'scale-'+i,model:'MODEL-'+Math.floor(i/20),color:'COLOR-'+Math.floor(i/20),title:'鞋底脫膠 '+i,body:'檢查脫膠與材料狀況',comments:[]}));
+context.posts=Array.from({length:500},(_,i)=>({...base,id:'scale-'+i,model:'MODEL-'+Math.floor(i/20),color:'COLOR-'+Math.floor(i/20),title:'鞋底脫膠 '+i,body:'鞋底發現脫膠',comments:[]}));
 context.readinessProjects=[];
 const scaleProducts=api.buildProducts(),scaleIndex=api.buildSimilarityIndex(scaleProducts);
 for(const product of scaleProducts)api.similarEvents(product,scaleIndex);
