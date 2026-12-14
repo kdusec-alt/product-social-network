@@ -369,6 +369,24 @@ async function handleApi(request,env,url) {
     const response=new Response(image.body,{headers:{'content-type':metadata.mime,'content-length':String(metadata.size),'content-disposition':`inline; filename*=UTF-8''${encodeURIComponent(metadata.name)}`,'cache-control':'private, max-age=300','x-content-type-options':'nosniff'}});return response;
   }
   const trialPath=path.match(/^\/api\/classic-trial\/([a-zA-Z0-9_-]+)$/);
+  if(trialPath && method==='POST') {
+    const key='classic/posts/'+trialPath[1]+'.json';
+    for(let attempt=0;attempt<5;attempt++){
+      const stored=await env.BUCKET.get(key);
+      if(!stored)return err('找不到郵件',404);
+      const record=JSON.parse(await stored.text());
+      if(record.deleted)return err('找不到郵件',404);
+      if(record.actorId!==user.id&&user.role!=='admin'&&user.unit!=='PM')return err('僅郵件匯入者、PM 或管理員可建立檢核',403);
+      if(record.data.trialReadiness)return json(record);
+      if(!record.data.mailHash&&!record.data.mailPendingHash)return err('此貼文不是 Outlook 郵件',400);
+      record.data.trialReadiness={revision:0,items:newMrcTrialChecks()};
+      record.updatedAt=now();
+      if(!await savePost(env.BUCKET,key,stored,record))continue;
+      await audit(env,user,'trial_check_create','classic_post',record.id);
+      return json(record);
+    }
+    return err('請重新整理後重試',409);
+  }
   if(trialPath && method==='PATCH') {
     const key='classic/posts/'+trialPath[1]+'.json',stored=await env.BUCKET.get(key);
     if(!stored)return err('找不到試做通知',404);
@@ -386,7 +404,7 @@ async function handleApi(request,env,url) {
       record.data.readinessId=project.id;
     }else{
       const item=trial.items.find(i=>i.id===d.itemId);if(!item)return err('查核項目不正確');
-      if(user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==item.unit)return err('僅 CM、負責單位或 PM 可回報此查核',403);
+      if(record.actorId!==user.id&&user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==item.unit)return err('沒有此查核的編輯權限',403);
       if(!['pending','issue','done'].includes(d.status))return err('查核狀態不正確');
       const note=s(d.note,3000);if(d.status==='done'&&!note&&!(item.evidence||[]).length)return err('請勾選確認並填寫紀錄，或先附上查核照片');
       Object.assign(item,{status:d.status,note,updatedAt:now(),updatedBy:user.display_name,updatedById:user.id});

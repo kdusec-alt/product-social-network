@@ -46,16 +46,17 @@ postHtml = post => {
     const matches = trial && storedProjects ? trialProjectMatches(trial, [...storedProjects.values()]) : [];
     const mrc = matches.length === 1 ? matches[0] : null;
     const requiredChecks = ['sample','flow','mold','material','chemical','machine'];
-    const checks = Array.isArray(mrc?.trialChecks) ? mrc.trialChecks : [];
+    const standalone = post.trialReadiness;
+    const checks = Array.isArray(standalone?.items) ? standalone.items : Array.isArray(mrc?.trialChecks) ? mrc.trialChecks : [];
     const validChecks = checks.length === requiredChecks.length && requiredChecks.every(id => checks.some(item => item.id === id));
     const checkCount = checks.filter(item => item.status === 'done').length;
-    const status = validChecks && window.mrcProjectReadiness ? window.mrcProjectReadiness(structuredClone(mrc)) : null;
+    const status = validChecks && mrc && !standalone && window.mrcProjectReadiness ? window.mrcProjectReadiness(structuredClone(mrc)) : null;
     const viewButton = (label, project) => ' <button type="button" data-trial-mrc="' + esc(project.id) + '">' + label + '</button>';
     let mrcInfo = '';
     if (trial) {
       let mrcText, checkText, state='pending';
       const manage=typeof activeUser!=='undefined'&&(activeUser?.role==='admin'||activeUser?.unit==='PM'||activeUser?.unit==='管理者');
-      const missing=(label,action,project='',checks=false)=>'<strong class="trialMissing">'+label+'</strong>'+(manage?' <button type="button" data-trial-create="'+esc(post.id)+'" data-project="'+esc(project)+'" data-checks="'+(checks?'1':'0')+'">'+action+'</button>':'');
+      const missing=(label,action,project='',checks=false)=>'<strong class="trialMissing">'+label+'</strong>'+(manage||checks?' <button type="button" data-trial-create="'+esc(post.id)+'" data-project="'+esc(project)+'" data-checks="'+(checks?'1':'0')+'">'+action+'</button>':'');
       const createChecks=tr('建立六項檢核','Create six checks','Tạo sáu mục kiểm tra');
       const noChecks=tr('尚未建立試做六項檢核','Six pre-trial checks not initialized','Chưa tạo sáu mục kiểm tra trước thử');
       if (!storedProjects || !trial.models.length || !trial.colors.length || matches.length > 1) {
@@ -70,7 +71,12 @@ postHtml = post => {
         mrcText = 'MRC · ' + esc(mrc.model) + ' / ' + esc(mrc.color) + viewButton(tr('查看 MRC','View MRC','Xem MRC'),mrc);
         checkText = validChecks ? tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử') + ' · ' + checkCount + '/6 · ' + esc(status?.label || tr('待確認','Pending','Chờ xác nhận')) + viewButton(tr('查看檢核','View checks','Xem kiểm tra'),mrc) : missing(noChecks,createChecks,mrc.id,true);
       }
-      const checkState=state==='present'&&!validChecks?'missing':state;
+      const checkState=standalone?'present':state==='present'&&!validChecks?'missing':state;
+      if(standalone){
+        checkText=tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử')+' · '+checkCount+'/6 <button type="button" data-trial-check-open="'+esc(post.id)+'">'+tr('查看檢核','View checks','Xem kiểm tra')+'</button>';
+      } else if(!mrc && storedProjects && matches.length===0){
+        checkText=missing(noChecks,createChecks,'',true);
+      }
       const row=(content,type,icon)=>'<div class="trialStatusRow trialStatusRow--'+type+'"><span class="trialStatusIcon" aria-hidden="true">'+icon+'</span><div class="trialStatusContent">'+content+'</div></div>';
       mrcInfo = '<div class="trialStatusPanel">'+row(mrcText,state,state==='missing'?'!':state==='present'?'✓':'?')+row(checkText,checkState,checkState==='missing'?'!':checkState==='present'?'✓':'?')+'</div>';
     }
@@ -104,6 +110,40 @@ postHtml = post => {
   return card;
 };
 $('#posts').addEventListener('click', async event => {
+  const checkOpen=event.target.closest('[data-trial-check-open]');
+  const checkCreate=event.target.closest('[data-trial-create][data-checks="1"]');
+  if(checkOpen||checkCreate){
+    const post=posts.find(item=>item.id===(checkOpen?.dataset.trialCheckOpen||checkCreate?.dataset.trialCreate));
+    if(!post)return;
+    if(checkCreate && !post.trialReadiness){
+      checkCreate.disabled=true;
+      try{
+        const response=await fetch('../api/classic-trial/'+encodeURIComponent(post.id),{method:'POST'});
+        const record=await response.json();if(!response.ok)throw Error(record.error);
+        Object.assign(post,record.data);window.acceptClassicRecord?.(record);
+      }catch(error){toast(error.message);checkCreate.disabled=false;return}
+    }
+    const rules=window.MRC_TRIAL_CHECKS||[];
+    const draw=()=>{
+      const rows=post.trialReadiness.items.map(item=>{
+        const rule=rules.find(x=>x[0]===item.id);
+        const title=rule?rule[uiLang==='en'?3:uiLang==='vi'?4:2]:item.title;
+        return '<div class="field" data-trial-row="'+esc(item.id)+'"><label>'+esc(title)+' · '+esc(item.unit)+'</label><select data-status><option value="pending" '+(item.status==='pending'?'selected':'')+'>'+tr('待確認','Pending','Chờ xác nhận')+'</option><option value="issue" '+(item.status==='issue'?'selected':'')+'>'+tr('異常','Issue','Có vấn đề')+'</option><option value="done" '+(item.status==='done'?'selected':'')+'>'+tr('已確認','Confirmed','Đã xác nhận')+'</option></select><textarea data-note>'+esc(item.note||'')+'</textarea><button type="button" class="quick" data-save-trial="'+esc(item.id)+'">'+tr('儲存','Save','Lưu')+'</button></div>';
+      }).join('');
+      modal(tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử'),rows,'trial-independent');
+      document.querySelector('#submitModal').textContent=tr('關閉','Close','Đóng');
+      document.querySelector('#modalContent').onclick=async e=>{
+        const button=e.target.closest('[data-save-trial]');if(!button)return;
+        const row=button.closest('[data-trial-row]');button.disabled=true;
+        try{
+          const response=await fetch('../api/classic-trial/'+encodeURIComponent(post.id),{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({revision:post.trialReadiness.revision,itemId:button.dataset.saveTrial,status:row.querySelector('[data-status]').value,note:row.querySelector('[data-note]').value})});
+          const record=await response.json();if(!response.ok)throw Error(record.error);
+          Object.assign(post,record.data);window.acceptClassicRecord?.(record);toast(tr('已儲存','Saved','Đã lưu'));
+        }catch(error){toast(error.message)}finally{button.disabled=false}
+      };
+    };
+    draw();return;
+  }
   const create=event.target.closest('[data-trial-create]');
   if(create){
     if(create.dataset.project){

@@ -129,3 +129,14 @@ for(const response of await Promise.all([initialize(),initialize(),initialize()]
  assert.deepEqual(response.data.data.trialChecks[0],partial.data.trialChecks[0]);
 }
 console.log('MRC concurrency, recoverable claim, repeat initialization, evidence preservation and ACL passed');
+
+const independentMail={id:'MAIL-INDEPENDENT',author:'Administrator',source:'Outlook MSG',mailHash:'standalone-test',model:'BBB-4321',color:'AB1234-001',comments:[]};
+assert.equal((await req('/api/classic-state/posts/MAIL-INDEPENDENT','owner-id','owner@example.invalid','PUT',independentMail)).status,200);
+assert.equal((await req('/api/classic-trial/MAIL-INDEPENDENT','demo1-id','demo1@example.com','POST')).status,403);
+const createTrial=()=>req('/api/classic-trial/MAIL-INDEPENDENT','owner-id','owner@example.invalid','POST');
+const createdTrials=await Promise.all([createTrial(),createTrial()]);
+for(const result of createdTrials){assert.equal(result.status,200);assert.equal(result.data.data.trialReadiness.items.length,6)}
+const changed=await req('/api/classic-trial/MAIL-INDEPENDENT','owner-id','owner@example.invalid','PATCH',{revision:0,itemId:'sample',status:'done',note:'checked'});
+assert.equal(changed.status,200);
+assert.equal((await createTrial()).data.data.trialReadiness.items[0].note,'checked');
+console.log('Independent trial checklist creation, retry and permissions passed');
