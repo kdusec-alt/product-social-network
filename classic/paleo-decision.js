@@ -121,7 +121,27 @@ MRC 正式檢核未完成：${sources.formalChecklist.map(i=>i.unit+' · '+i.tit
  }
  const oldRender=render;
  render=()=>{oldRender();renderMailRules();const host=document.querySelector('.mrcDirectory'),mrcMode=view==='feed'&&feedModes.get(activeUser?.account)==='mrc';if(host)host.hidden=!mrcMode;if(mrcMode){if(!loaded&&!busy){busy=true;loadRecords().finally(()=>{busy=false;render()})}renderRadar();const feed=document.querySelector('#posts');if(feed)feed.hidden=true}else{const feed=document.querySelector('#posts');if(feed)feed.hidden=false}document.querySelectorAll('.post').forEach(card=>{const post=posts.find(p=>p.id===card.querySelector('[data-action="reply"]')?.dataset.id)||posts.find(p=>card.innerHTML.includes(esc(p.id)));if(!post||!isMrcPost(post)||card.querySelector('[data-mrc-similar]'))return;const button=document.createElement('button');button.textContent=tr('找相似案例','Find similar cases','Tìm trường hợp tương tự');button.className='mrcProjectAction';button.dataset.mrcSimilar=post.id;card.querySelector('.postBody')?.append(button)})};
- window.openMrcProject=(projectId,unit)=>{const project=readinessProjects.find(row=>row.id===projectId);if(!project)return;selectedProjectId=project.id;view='feed';if(activeUser&&feedModes)feedModes.set(activeUser.account,'mrc');render();requestAnimationFrame(()=>{const card=document.querySelector(`[data-mrc-project-card="${CSS.escape(project.id)}"]`),panel=card?.querySelector('.mrcChecksAccordion');if(panel)panel.open=true;card?.scrollIntoView({block:'center'});if(unit){const row=[...(card?.querySelectorAll('.mrcCheckRow')||[])].find(item=>item.textContent.includes('@'+unit));row?.scrollIntoView({block:'center'})}})};
+
+ window.openMrcProject=async(projectId,unit,destination='checks')=>{
+  const project=readinessProjects.find(row=>row.id===projectId);if(!project)return;
+  selectedProjectId=project.id;view='feed';
+  if(activeUser&&feedModes)feedModes.set(activeUser.account,'mrc');
+  while(busy)await new Promise(resolve=>requestAnimationFrame(resolve));
+  if(!loaded){busy=true;try{await loadRecords()}finally{busy=false}}
+  render();
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const card=document.querySelector(`[data-mrc-project-card="${CSS.escape(project.id)}"]`);
+  if(!card)return;
+  const panel=card.querySelector('.mrcChecksAccordion');
+  if(destination==='checks'&&panel)panel.open=true;
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  let target=destination==='checks'?(card.querySelector('.mrcCheckHeader')||panel||card):card;
+  if(unit&&destination==='checks')target=[...card.querySelectorAll('.mrcCheckRow')].find(item=>item.textContent.includes('@'+unit))||target;
+  const header=document.querySelector('header.top, .top');
+  const headerBottom=header?Math.max(0,header.getBoundingClientRect().bottom):0;
+  window.scrollTo({top:Math.max(0,window.scrollY+target.getBoundingClientRect().top-headerBottom-12),behavior:'auto'});
+ };
+
  window.addEventListener('classicProjectsChanged',()=>{records=[];loaded=false});window.addEventListener('classicPostsChanged',()=>{records=[];loaded=false});
  render();
 })();

@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const source=fs.readFileSync('classic/paleo-decision.js','utf8');
+const start=source.indexOf('window.openMrcProject=async');
+const end=source.indexOf("\n window.addEventListener('classicProjectsChanged'",start);
+let selectedProjectId,view,loaded=false,busy=false;
+let loadedCount=0,scrolls=[],rendered=0;
+const panel={open:false};
+const heading={getBoundingClientRect:()=>({top:540})};
+const card={getBoundingClientRect:()=>({top:220}),querySelector:s=>s==='.mrcChecksAccordion'?panel:s==='.mrcCheckHeader'?heading:null,querySelectorAll:()=>[]};
+const context={readinessProjects:[{id:'ONE'}],activeUser:{account:'test'},feedModes:new Map(),CSS:{escape:x=>x},document:{querySelector:s=>s.includes('data-mrc-project-card')?card:{getBoundingClientRect:()=>({bottom:64})}},window:{scrollY:300,scrollTo:v=>scrolls.push(v)},requestAnimationFrame:f=>f(),render:()=>{rendered++},loadRecords:async()=>{loadedCount++;loaded=true}};
+Object.defineProperties(context,{selectedProjectId:{get:()=>selectedProjectId,set:v=>selectedProjectId=v},view:{get:()=>view,set:v=>view=v},loaded:{get:()=>loaded},busy:{get:()=>busy,set:v=>busy=v}});
+vm.runInNewContext(source.slice(start,end),context);
+(async()=>{await context.window.openMrcProject('ONE',undefined,'mrc');assert.equal(scrolls[0].top,444);assert.equal(panel.open,false);assert.equal(loadedCount,1);assert.equal(selectedProjectId,'ONE');assert.equal(view,'feed');await context.window.openMrcProject('ONE',undefined,'checks');assert.equal(scrolls[1].top,764);assert.equal(panel.open,true);assert.equal(rendered,2);console.log('MRC navigation destinations and fixed-header offset passed')})().catch(e=>{console.error(e);process.exitCode=1});

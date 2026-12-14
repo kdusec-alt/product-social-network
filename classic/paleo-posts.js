@@ -50,7 +50,7 @@ postHtml = post => {
     const validChecks = checks.length === requiredChecks.length && requiredChecks.every(id => checks.some(item => item.id === id));
     const checkCount = checks.filter(item => item.status === 'done').length;
     const status = validChecks && mrc && window.mrcProjectReadiness ? window.mrcProjectReadiness(structuredClone(mrc)) : null;
-    const viewButton = (label, project) => ' <button type="button" data-trial-mrc="' + esc(project.id) + '">' + label + '</button>';
+    const viewButton = (label, project, destination) => ' <button type="button" data-trial-mrc="' + esc(project.id) + '" data-destination="' + destination + '">' + label + '</button>';
     let mrcInfo = '';
     if (trial) {
       let mrcText, checkText, state='pending';
@@ -67,8 +67,8 @@ postHtml = post => {
         checkText = missing(noChecks,createChecks,'',true);
       } else {
         state='present';
-        mrcText = 'MRC · ' + esc(mrc.model) + ' / ' + esc(mrc.color) + viewButton(tr('查看 MRC','View MRC','Xem MRC'),mrc);
-        checkText = validChecks ? tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử') + ' · ' + checkCount + '/6 · ' + esc(status?.label || tr('待確認','Pending','Chờ xác nhận')) + viewButton(tr('查看檢核','View checks','Xem kiểm tra'),mrc) : missing(noChecks,createChecks,mrc.id,true);
+        mrcText = 'MRC · ' + esc(mrc.model) + ' / ' + esc(mrc.color) + viewButton(tr('查看 MRC','View MRC','Xem MRC'),mrc,'mrc');
+        checkText = validChecks ? tr('試做前六項必查','Six pre-trial checks','Sáu mục kiểm tra trước thử') + ' · ' + checkCount + '/6 · ' + esc(status?.label || tr('待確認','Pending','Chờ xác nhận')) + viewButton(tr('查看檢核','View checks','Xem kiểm tra'),mrc,'checks') : missing(noChecks,createChecks,mrc.id,true);
       }
       const checkState=state==='present'&&(!validChecks||checkCount<6)?'missing':state;
       if(post.trialReadiness?.items?.some(old=>{
@@ -151,7 +151,7 @@ $('#posts').addEventListener('click', async event => {
     return;
   }
   const mrcTrigger = event.target.closest('[data-trial-mrc]');
-  if (mrcTrigger) { window.openMrcProject?.(mrcTrigger.dataset.trialMrc); return; }
+  if (mrcTrigger) { window.openMrcProject?.(mrcTrigger.dataset.trialMrc,undefined,mrcTrigger.dataset.destination); return; }
   const sourceTrigger = event.target.closest('[data-mail-source]');
   if (sourceTrigger) {
     const post = posts.find(item => item.id === sourceTrigger.dataset.mailSource);
