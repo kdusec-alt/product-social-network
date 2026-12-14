@@ -12,7 +12,7 @@ const nodes = [];
 function element(tag) {
   return { tag, children: [], attributes: {}, append(...items) { this.children.push(...items); },
     setAttribute(name, value) { this.attributes[name] = value; },
-    showModal() { this.open = true; }, close() { this.open = false; this.onclose(); },
+    addEventListener() {}, showModal() { this.open = true; }, close() { this.open = false; this.onclose(); },
     remove() { this.removed = true; } };
 }
 const text = '完整郵件內容 <保留>&\n'.repeat(5000);
@@ -20,7 +20,7 @@ let language = 'zh';
 const trigger = { dataset: { mailSource: 'MAIL-1' }, focus() { this.focused = true; } };
 const context = { $: () => ({ addEventListener: (_event, fn) => { listener = fn; } }),
   posts: [{ id: 'MAIL-1', originalMail: text }], activeUser: { name: 'Tino' },
-  window: { verifiedWatermarkAccount: 'tino' },
+  window: { verifiedWatermarkAccount: 'tino', scrollX: 20, scrollY: 480, scrollTo(x, y) { this.restored = [x, y]; } },
   tr: (zh, en, vi) => ({ zh, en, vi })[language],
   document: { createElement: element, body: { append(node) { nodes.push(node); } } } };
 vm.runInNewContext(source.slice(start, end) + '});', context);
@@ -41,7 +41,7 @@ async function open() {
     assert.equal(dialog.children[2].attributes['aria-hidden'], 'true');
     assert.equal(dialog.children[2].children.length, 72);
     assert.ok(dialog.children[2].children.every(label => label.textContent === 'tino'));
-    close.onclick(); assert.equal(dialog.open, false); assert.equal(dialog.removed, true); assert.equal(trigger.focused, true);
+    close.onclick(); assert.equal(dialog.open, false); assert.equal(dialog.removed, true); assert.equal(trigger.focused, true); assert.deepEqual(context.window.restored, [20, 480]);
   }
   // Browsers dispatch close after an unprevented native dialog cancel (Escape).
   // This exercises our cleanup callback; browser keyboard behavior still needs visual acceptance.

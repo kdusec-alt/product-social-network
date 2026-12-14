@@ -41,6 +41,13 @@ postHtml = post => {
     card=card.replace('class="person"','class="person" data-msg-sender="1"');
     const body = String(post.originalMail || post.body || '');
     const reading = mailReadingParts(latest?.body || body);
+    const trial = typeof trialMailInfo === 'function' && trialMailInfo({subject:post.title, body:latest?.body || body});
+    const matches = trial && trial.model && trial.color ? trialMatches(trial.model, trial.color) : [];
+    const mrc = matches.length === 1 ? matches[0] : null;
+    const checkCount = mrc && Array.isArray(mrc.trialChecks) ? mrc.trialChecks.filter(item => item.status === 'done').length : 0;
+    const mrcInfo = !trial ? '' : '<div class="notice">' + (mrc
+      ? tr('MRC','MRC','MRC') + ' · ' + esc(mrc.model) + ' / ' + esc(mrc.color) + ' · ' + checkCount + '/6 ' + tr('六項檢核','checks','kiểm tra') + ' <button type="button" data-trial-mrc="' + esc(mrc.id) + '">' + tr('查看 MRC','View MRC','Xem MRC') + '</button>'
+      : matches.length > 1 || !trial.model || !trial.color ? tr('待確認關聯','Link requires review','Cần xác nhận liên kết') : tr('尚未建立 MRC','No MRC found','Chưa có MRC')) + '</div>';
     const mentionedUsers = Array.isArray(post.mentionedUsers) ? post.mentionedUsers : [];
     card = card.replace('<p></p>', () =>
       '<div class="time">'+tr('由 ','Imported by ','Nhập bởi ')+esc(latest?.operator||post.author||'')+tr(' 匯入','','')+'</div>'+
@@ -51,7 +58,7 @@ postHtml = post => {
       (body || latest?.body ? '<button type="button" class="mailReadingAction" data-mail-source="'+esc(post.id)+'"><span aria-hidden="true">▣</span><span>'+tr('完整郵件','Full email','Toàn bộ thư')+'</span></button>' : '') +
       (reading.history || history.length > 1 ? '<button type="button" class="mailReadingAction" data-mail-history-toggle aria-expanded="false"><span aria-hidden="true">◷</span><span class="mailHistoryExpand">' + tr('展開歷史郵件','Expand email history','Mở rộng thư trước') + '</span><span class="mailHistoryCollapse">' + tr('收合歷史郵件','Collapse email history','Thu gọn thư trước') + '</span></button>' : '') +
       (Array.isArray(post.mailAttachments) && post.mailAttachments.length ? '<button type="button" class="mailReadingAction" data-mail-gallery="'+esc(post.id)+'"><span aria-hidden="true">📎</span><span>'+tr('查看附件','View attachments','Xem tệp')+' · '+post.mailAttachments.length+'</span></button>' : '') +
-      '</div>' +
+      '</div>' + mrcInfo +
       (reading.history || history.length > 1 ? '<div class="mailReadingHistory" hidden>' +
         (reading.history ? '<div class="mailReadingText">' + mailReadingBody(reading.history) + '</div>' : '') +
         (history.length > 1 ? '<details><summary>'+tr('郵件歷程','Email history','Lịch sử thư')+'</summary>'+history.map(m=>'<div>'+esc(sender(m))+' · '+esc(local(m.sentAt)||'—')+'<pre>'+esc(m.body)+'</pre></div>').join('')+'</details>' : '') +
@@ -71,10 +78,13 @@ postHtml = post => {
   return card;
 };
 $('#posts').addEventListener('click', async event => {
+  const mrcTrigger = event.target.closest('[data-trial-mrc]');
+  if (mrcTrigger) { window.openMrcProject?.(mrcTrigger.dataset.trialMrc); return; }
   const sourceTrigger = event.target.closest('[data-mail-source]');
   if (sourceTrigger) {
     const post = posts.find(item => item.id === sourceTrigger.dataset.mailSource);
     if (!post) return;
+    const scrollPosition = { x: window.scrollX, y: window.scrollY };
     const dialog = document.createElement('dialog');
     dialog.className = 'mailGalleryDialog mailFullDialog';
     const title = tr('完整郵件','Full email','Toàn bộ thư');
@@ -94,7 +104,8 @@ $('#posts').addEventListener('click', async event => {
       dialog.append(layer);
     }
     document.body.append(dialog);
-    dialog.onclose = () => { dialog.remove(); sourceTrigger.focus({preventScroll:true}); };
+    dialog.onclose = () => { dialog.remove(); sourceTrigger.focus({preventScroll:true}); window.scrollTo(scrollPosition.x, scrollPosition.y); };
+    dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
     dialog.showModal();
     return;
   }

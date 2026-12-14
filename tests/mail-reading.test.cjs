@@ -37,7 +37,7 @@ assert.match(source,/text\.textContent = String\(post\.originalMail \|\| post\.m
 assert.match(css,/body\[data-theme="dark"\] :is\([^}]*\.mailGalleryDialog[^}]*background-color:\s*#1c2734/);
 assert.match(css,/\.mailCardDetails > div \{[^}]*border:/);
 const nodes=[]; function element(tag){return {tag,children:[],append(...items){this.children.push(...items)},setAttribute(){},showModal(){this.shown=true},close(){this.onclose()},remove(){this.removed=true}}}
-Object.assign(listenerContext,{posts:[{id:'MAIL-1',originalMail:'原始 <MSG> & 內容'}],activeUser:{},window:{verifiedWatermarkAccount:'tester'},tr:(zh)=>zh,document:{createElement:element,body:{append(node){nodes.push(node)}}}});
+Object.assign(listenerContext,{posts:[{id:'MAIL-1',originalMail:'原始 <MSG> & 內容'}],activeUser:{},window:{verifiedWatermarkAccount:'tester',scrollX:0,scrollY:0,scrollTo(){}},tr:(zh)=>zh,document:{createElement:element,body:{append(node){nodes.push(node)}}}});
 const sourceButton={dataset:{mailSource:'MAIL-1'},focus(){this.focused=true}};
 (async()=>{await click({target:{closest:selector=>selector==='[data-mail-source]'?sourceButton:null}}); const dialog=nodes[0]; assert.equal(dialog.shown,true); assert.equal(dialog.children[1].children[0].textContent,'原始 <MSG> & 內容'); assert.equal(dialog.children[2].children.length,72); dialog.close(); assert.equal(sourceButton.focused,true);})().catch(e=>{console.error(e);process.exitCode=1;});
 html=render('本電子郵件及其附件係屬機密，這是不同內容'); assert.match(html,/本電子郵件及其附件係屬機密，這是不同內容/); assert.doesNotMatch(html,/mailReadingDisclaimer/);

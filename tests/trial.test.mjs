@@ -8,6 +8,14 @@ const mail={subject:'SWBT-1790 SU27 IW3943-700 thử làm toàn size nội bộ/
 const info=context.trialMailInfo(mail);
 assert.equal(info.model,'SWBT-1790');assert.equal(info.color,'IW3943-700');assert.equal(info.time,'12/1 13:30');assert.equal(info.venue,'D3F');
 assert.equal(context.trialMailInfo({subject:'General update',body:'Please review quality'}),null);
+for (const phrase of ['internal fsr trial','試做','內部全套試做會議','大試做會議','中試做會議','小試做會議']) {
+  assert.ok(context.trialMailInfo({subject:'SWBT-1790 IW3943-700 '+phrase}),phrase);
+}
+const ambiguous=context.trialMailInfo({subject:'SU27_SOB-1743GS/SOBT-1255_IU6284/IU6313-003_INTERNAL FSR TRIAL'});
+assert.equal(ambiguous.model,'');
+assert.equal(ambiguous.color,'IU6313-003');
+assert.equal(context.trialMatches('SWBT-1790','IW3943-700',[{id:'A',model:'SWBT-1790',color:'IW3943-700'},{id:'B',model:'SWBT-1790',color:'IW3943-700'}]).length,2);
+
 const simplified=context.trialMailInfo({subject:'SWBT-1790 SU27 IW3943-700 内部全套试做 12/1 13:30 D3F',body:'试做通知'});
 assert.equal(simplified.model,'SWBT-1790');assert.equal(simplified.color,'IW3943-700');assert.equal(simplified.stage,'內部全套試做');
 const suffixed=context.trialMailInfo({subject:'SWB-1790WS (IW3953-700-002) 試做通知'});
@@ -26,3 +34,4 @@ assert.equal(context.isMrcPost(post),false);assert.equal(context.isMrcPost({id:'
 for(const file of fs.readdirSync('classic').filter(f=>f.endsWith('.js')))new vm.Script(fs.readFileSync('classic/'+file,'utf8'));
 for(const match of fs.readFileSync('classic/index.html','utf8').matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 console.log('Trial mail model/color mapping, MRC-only checklist ownership and browser script syntax passed');
+
