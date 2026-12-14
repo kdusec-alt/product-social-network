@@ -21,7 +21,6 @@ document.querySelector('#lang')?.addEventListener('change', () => setTimeout(() 
 document.querySelector('#loginLang')?.addEventListener('change', () => setTimeout(() => applyTheme(themeRoot.dataset.theme), 0));
 applyVpBrand = () => {
   document.title = 'VP Product Collaboration Network';
-  $('.logo').innerHTML = paleoLogo + '<span>VP Product Collaboration Network</span>';
   $('.loginBrand').innerHTML = paleoLogo + '<span>VP Product Collaboration Network</span>';
   $('.loginCard h1').textContent = paleoLabel('登入 VP Product Collaboration Network', 'Sign in to VP Product Collaboration Network', 'Đăng nhập VP Product Collaboration Network');
 };
