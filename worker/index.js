@@ -305,7 +305,7 @@ async function handleApi(request,env,url) {
     const data=project.data||{},checks=Array.isArray(data.trialChecks)?data.trialChecks:newMrcTrialChecks(),revision=Number(data.trialChecksRevision)||0,d=await body(request);
     if(d.revision!==revision)return err('六項查核已由其他人更新，請重新載入後再試。',409);
     const item=checks.find(row=>row.id===s(d.itemId,40));if(!item)return err('MRC 六項查核編號不正確',404);
-    if(user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==item.unit)return err('僅 CM、負責單位或 PM 可更新此查核',403);
+    if(user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==item.unit&&!(project.originMailId&&project.actorId===user.id))return err('僅 CM、負責單位或 PM 可更新此查核',403);
     if(!['pending','issue','done'].includes(d.status))return err('查核狀態不正確');
     const note=s(d.note,3000),reason=s(d.reason,500),previousItem=JSON.parse(JSON.stringify(item));
     const revisingConfirmed=item.status==='done'&&(d.status!==item.status||note!==item.note);
@@ -323,7 +323,7 @@ async function handleApi(request,env,url) {
     const key=`classic/projects/${projectId}.json`,stored=await env.BUCKET.get(key);if(!stored)return err('找不到 MRC 型體',404);
     const project=JSON.parse(await stored.text());if(project.deleted)return err('MRC 型體已刪除',404);
     const data=project.data||{},checks=Array.isArray(data.trialChecks)?data.trialChecks:newMrcTrialChecks(),item=checks.find(row=>row.id===itemId);if(!item)return err('MRC 六項查核編號不正確',404);
-    if(user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==item.unit)return err('僅 CM、負責單位或 PM 可附加查核照片',403);
+    if(user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==item.unit&&!(project.originMailId&&project.actorId===user.id))return err('僅 CM、負責單位或 PM 可附加查核照片',403);
     const length=Number(request.headers.get('content-length')||0);if(length>8*1024*1024)return err('單張圖片上限 8 MB',413);
     const bytes=await readRequestBytes(request,8*1024*1024);if(!bytes.byteLength)return err('圖片大小需大於 0 且不超過 8 MB',413);
     const attachmentId=id(),uploadedAt=now(),objectKey=`classic/attachments/${attachmentId}.bin`,metadata={id:attachmentId,projectId,trialItemId:itemId,ownerId:user.id,name,mime,size:bytes.byteLength,objectKey,uploadedAt,uploadedBy:user.display_name};
@@ -339,9 +339,7 @@ async function handleApi(request,env,url) {
     const postObject=await env.BUCKET.get(`classic/posts/${postId}.json`);if(!postObject)return err('找不到對應貼文',404);
     let postRecord;try{postRecord=JSON.parse(await postObject.text())}catch{return err('貼文資料格式錯誤',409)}
     if(postRecord.deleted)return err('貼文已刪除',404);
-    const trialItem=trialItemId?postRecord.data?.trialReadiness?.items?.find(item=>item.id===trialItemId):null;
-    if(trialItemId&&!trialItem)return err('找不到對應的試做查核項目',404);
-    if(trialItemId&&postRecord.actorId!==user.id&&user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==trialItem.unit)return err('僅 CM、負責單位或 PM 可附加查核照片',403);
+    if(trialItemId)return err('請從 MRC 上傳檢核照片',409);
     if(!trialItemId&&postRecord.actorId!==user.id&&user.role!=='admin')return err('只有發文者或管理者可新增郵件圖片',403);
     const length=Number(request.headers.get('content-length')||0);if(length>8*1024*1024)return err('單張圖片上限 8 MB',413);
     const data=await readRequestBytes(request,8*1024*1024);if(!data.byteLength)return err('圖片大小需大於 0 且不超過 8 MB',413);
@@ -349,14 +347,6 @@ async function handleApi(request,env,url) {
     await env.BUCKET.put(objectKey,data,{httpMetadata:{contentType:mime}});
     const uploadedAt=now(),metadata={id:attachmentId,postId,ownerId:user.id,name,mime,size:data.byteLength,objectKey,...(trialItemId?{trialItemId,uploadedAt,uploadedBy:user.display_name}:{})};
     await env.BUCKET.put(`classic/attachments/${attachmentId}.json`,JSON.stringify(metadata),{httpMetadata:{contentType:'application/json'}});
-    if(trialItem){
-      trialItem.evidence=Array.isArray(trialItem.evidence)?trialItem.evidence:[];
-      trialItem.evidence.push({attachmentId,name,mime,size:data.byteLength,uploadedAt,uploadedBy:user.display_name,uploadedById:user.id});
-      postRecord.data.trialReadiness.revision=(postRecord.data.trialReadiness.revision||0)+1;
-      postRecord.updatedAt=uploadedAt;
-      if(!await savePost(env.BUCKET,`classic/posts/${postId}.json`,postObject,postRecord))return err('貼文已變更，請重新整理後重試',409);
-      await audit(env,user,'trial_evidence','classic_post',postId,{itemId:trialItemId,attachmentId,name,mime,size:data.byteLength,revision:postRecord.data.trialReadiness.revision});
-    }
     await audit(env,user,'create','classic_attachment',attachmentId,{postId,name,mime,size:data.byteLength});
     return json({id:attachmentId,name,mime,size:data.byteLength,...(trialItemId?{trialItemId,uploadedAt,uploadedBy:user.display_name,revision:postRecord.data.trialReadiness.revision}:{})},201);
   }
@@ -369,50 +359,58 @@ async function handleApi(request,env,url) {
     const response=new Response(image.body,{headers:{'content-type':metadata.mime,'content-length':String(metadata.size),'content-disposition':`inline; filename*=UTF-8''${encodeURIComponent(metadata.name)}`,'cache-control':'private, max-age=300','x-content-type-options':'nosniff'}});return response;
   }
   const trialPath=path.match(/^\/api\/classic-trial\/([a-zA-Z0-9_-]+)$/);
-  if(trialPath && method==='POST') {
-    const key='classic/posts/'+trialPath[1]+'.json';
-    for(let attempt=0;attempt<5;attempt++){
-      const stored=await env.BUCKET.get(key);
+  if(trialPath && method==='PATCH')return err('郵件檢核歷史唯讀，請開啟 MRC',409);
+  if(trialPath && method==='POST'){
+    const bucket=env.BUCKET,key='classic/posts/'+trialPath[1]+'.json';
+    for(let retry=0;retry<5;retry++){
+      const stored=await bucket.get(key);
       if(!stored)return err('找不到郵件',404);
-      const record=JSON.parse(await stored.text());
-      if(record.deleted)return err('找不到郵件',404);
-      if(record.actorId!==user.id&&user.role!=='admin'&&user.unit!=='PM')return err('僅郵件匯入者、PM 或管理員可建立檢核',403);
-      if(record.data.trialReadiness)return json(record);
-      if(!record.data.mailHash&&!record.data.mailPendingHash)return err('此貼文不是 Outlook 郵件',400);
-      record.data.trialReadiness={revision:0,items:newMrcTrialChecks()};
-      record.updatedAt=now();
-      if(!await savePost(env.BUCKET,key,stored,record))continue;
-      await audit(env,user,'trial_check_create','classic_post',record.id);
-      return json(record);
+      const mail=JSON.parse(await stored.text()),data=mail.data;
+      if(mail.deleted||data.withdrawn||!data.mailHash)return err('找不到試做郵件',404);
+      if(user.role!=='admin'&&user.unit!=='PM'&&mail.actorId!==user.id)return err('沒有建立權限',403);
+      const subject=String(data.mailHistory?.[0]?.subject||data.mailLatest?.subject||data.title||'').normalize('NFKC').toUpperCase().replaceAll('_',' ');
+      if(!/試[做作]|试[做作]|INTERNAL\s+FSR\s+TRIAL|TRIAL SCHEDULE|THỬ LÀM/.test(subject))return err('試做關聯待確認',409);
+      const unique=pattern=>[...new Set(subject.match(pattern)||[])];
+      const seasons=unique(/\b(?:SU|SP|FA|HO)\d{2}\b/g),models=unique(/\b(?:SWBT|SWB|SOBT|SOB|JDB|BBB|KDB|PN)-?\d{3,5}(?:-\d|[A-Z]{1,2})?\b/g),colors=unique(/\b[A-Z]{1,3}\d{4}-\d{3}\b/g);
+      if(seasons.length!==1||!models.length||!colors.length)return err('季別、型體或配色待確認',409);
+      const candidates=[];
+      for(const model of models)for(const color of colors)candidates.push({model,color,season:seasons[0]});
+      let selected=candidates[0];
+      if(candidates.length>1){
+        const identities=new Set(candidates.map(mrcIdentity)),matches=[];
+        let cursor;
+        do{
+          const page=await bucket.list({prefix:'classic/projects/',cursor});
+          for(const object of page.objects){
+            const value=await bucket.get(object.key);if(!value)continue;
+            const row=JSON.parse(await value.text());
+            if(!row.deleted&&identities.has(mrcIdentity(row.data)))matches.push(row.data);
+          }
+          cursor=page.truncated?page.cursor:undefined;
+        }while(cursor);
+        if(matches.length!==1)return err('多筆候選，關聯待確認',409);
+        selected=matches[0];
+      }
+      const identity=mrcIdentity(selected),projectId='READY-'+id();
+      const winner=await reserveMrc(bucket,identity,{id:projectId,originMailId:mail.id,actorId:mail.actorId,updatedAt:now(),data:{id:projectId,season:selected.season,model:selected.model,color:selected.color,items:[],trialChecks:newMrcTrialChecks(),trialChecksRevision:0}});
+      if(mail.mrcLink&&mail.mrcLink!==winner.id)return err('既有關聯待確認',409);
+      const target='classic/projects/'+winner.id+'.json';
+      const snapshot=await bucket.get(target);
+      const project=snapshot?JSON.parse(await snapshot.text()):winner;
+      if(project.deleted||mrcIdentity(project.data)!==identity)return err('MRC 關聯待確認',409);
+      const checks=project.data.trialChecks??[],defaults=newMrcTrialChecks();
+      if(!Array.isArray(checks)||checks.some(x=>!defaults.some(y=>y.id===x?.id))||new Set(checks.map(x=>x.id)).size!==checks.length)return err('檢核資料待確認',409);
+      const missing=defaults.filter(x=>!checks.some(y=>y.id===x.id));
+      if(missing.length){project.data.trialChecks=[...checks,...missing];project.data.trialChecksRevision=(Number(project.data.trialChecksRevision)||0)+1}
+      if((!snapshot||missing.length)&&!await savePost(bucket,target,snapshot,project))continue;
+      if(mail.mrcLink!==project.id){
+        mail.mrcLink=project.id;data.readinessId=project.id;
+        if(!await savePost(bucket,key,stored,mail))continue;
+        await audit(env,user,'link_trial','classic_post',mail.id,{projectId:project.id});
+      }
+      return json(project);
     }
-    return err('請重新整理後重試',409);
-  }
-  if(trialPath && method==='PATCH') {
-    const key='classic/posts/'+trialPath[1]+'.json',stored=await env.BUCKET.get(key);
-    if(!stored)return err('找不到試做通知',404);
-    const record=JSON.parse(await stored.text());
-    if(record.deleted||!record.data.trialReadiness)return err('找不到試做通知',404);
-    const d=await body(request),trial=record.data.trialReadiness;
-    if(d.revision!==trial.revision)return err('查核已有其他人更新，請更新動態後重試。',409);
-    if(d.readinessId!==undefined){
-      if(record.actorId!==user.id&&user.role!=='admin'&&user.unit!=='PM')return err('請由匯入者或 PM 關聯 MRC',403);
-      const projectObject=await env.BUCKET.get('classic/projects/'+s(d.readinessId,100)+'.json');
-      if(!projectObject)return err('找不到 MRC 型體',404);
-      const project=JSON.parse(await projectObject.text());
-      const norm=v=>s(v).toUpperCase();
-      if(project.deleted||!norm(record.data.model)||!norm(record.data.color)||norm(project.data.model)!==norm(record.data.model)||norm(project.data.color)!==norm(record.data.color))return err('MRC 型體與配色必須完全相符');
-      record.data.readinessId=project.id;
-    }else{
-      const item=trial.items.find(i=>i.id===d.itemId);if(!item)return err('查核項目不正確');
-      if(record.actorId!==user.id&&user.role!=='admin'&&user.unit!=='PM'&&user.unit!=='CM'&&user.unit!==item.unit)return err('沒有此查核的編輯權限',403);
-      if(!['pending','issue','done'].includes(d.status))return err('查核狀態不正確');
-      const note=s(d.note,3000);if(d.status==='done'&&!note&&!(item.evidence||[]).length)return err('請勾選確認並填寫紀錄，或先附上查核照片');
-      Object.assign(item,{status:d.status,note,updatedAt:now(),updatedBy:user.display_name,updatedById:user.id});
-    }
-    trial.revision++;record.updatedAt=now();
-    if(!await savePost(env.BUCKET,key,stored,record))return err('貼文已變更，請重新整理後重試',409);
-    await audit(env,user,'trial_readiness','classic_post',record.id,{itemId:d.itemId,readinessId:d.readinessId,status:d.status,revision:trial.revision});
-    return json(record);
+    return err('請重試',409);
   }
   const classicHistoryPath=path.match(/^\/api\/classic-history\/(posts|projects)\/([a-zA-Z0-9_-]+)$/);
   if(classicHistoryPath&&method==='GET'){
@@ -492,18 +490,10 @@ async function handleApi(request,env,url) {
       data={...previous.data,comments:entry.comments||[]};
     }
     // Whole-post saves must never overwrite checklist updates from another department.
-    if(kind==='posts'&&previous?.data?.trialReadiness){
-      data.trialReadiness=previous.data.trialReadiness;
-      data.readinessId=previous.data.readinessId;
-    }else if(kind==='posts'&&data.trialReadiness){
-      const definitions=[['sample','CM'],['flow','PED'],['mold','ME'],['material','資材'],['chemical','CE'],['machine','IKT']];
-      data.trialReadiness={stage:s(data.trialReadiness.stage,100),time:s(data.trialReadiness.time,100),venue:s(data.trialReadiness.venue,100),revision:0,items:definitions.map(([id,unit])=>({id,unit,status:'pending',note:''}))};
-      // Exact model + color match only; multiple projects require an explicit choice.
-      const projectList=await env.BUCKET.list({prefix:'classic/projects/'}),matches=[];
-      for(const object of projectList.objects){const value=await env.BUCKET.get(object.key);if(!value)continue;let row;try{row=JSON.parse(await value.text())}catch{continue}
-        if(!row.deleted&&s(data.model)&&s(data.color)&&s(row.data?.model).toUpperCase()===s(data.model).toUpperCase()&&s(row.data?.color).toUpperCase()===s(data.color).toUpperCase())matches.push(row.id);
-      }
-      data.readinessId=matches.length===1?matches[0]:null;
+    if(kind==='posts'){
+      delete data.trialReadiness;
+      if(previous?.data?.trialReadiness)data.trialReadiness=previous.data.trialReadiness;
+      if(data.mailHash||data.mailPendingHash)data.readinessId=previous?.mrcLink||null;
     }
     if(kind==='posts'&&previous){
       const old=previous.data;
@@ -516,6 +506,8 @@ async function handleApi(request,env,url) {
     }
     if(!attempt)base=previous;
     const record={id:entityId,data,actorId:previous?.actorId||user.id,updatedAt:now()};
+    if(previous?.mrcLink)record.mrcLink=previous.mrcLink;
+    if(previous?.originMailId)record.originMailId=previous.originMailId;
     if(kind==='posts'){
       if(!await savePost(env.BUCKET,key,stored,record))continue;
     }else{
@@ -523,27 +515,7 @@ async function handleApi(request,env,url) {
       if(!previous&&!identity)return err('請確認季別、型體及配色',400);
       if(previous&&mrcIdentity(previous.data)!==identity&&mrcIdentity(previous.data))return err('已建立的 MRC 識別組合不可變更',409);
       if(identity&&(!previous||!mrcIdentity(previous.data))){
-        const bucket=env.BUCKET,claimKey='classic/mrc-identity/'+encodeURIComponent(identity)+'.json';
-        let claim=await bucket.get(claimKey);
-        if(!claim){
-          const matches=[];
-          let cursor;
-          do{
-            const page=await bucket.list({prefix:'classic/projects/',cursor});
-            for(const object of page.objects){
-              const storedProject=await bucket.get(object.key);
-              if(!storedProject)continue;
-              const row=JSON.parse(await storedProject.text());
-              if(!row.deleted&&mrcIdentity(row.data)===identity)matches.push(row);
-            }
-            cursor=page.truncated?page.cursor:null;
-          }while(cursor);
-          if(matches.length>1)return err('多筆 MRC 待確認',409);
-          await savePost(bucket,claimKey,null,matches[0]||record);
-          claim=await bucket.get(claimKey);
-        }
-        if(!claim)return err('請重試建立 MRC',503);
-        const winner=JSON.parse(await claim.text());
+        const bucket=env.BUCKET,winner=await reserveMrc(bucket,identity,record);
         if(previous&&winner.id!==entityId)return err('識別組合已存在',409);
         if(!previous){
           const target='classic/projects/'+winner.id+'.json';
@@ -898,4 +870,28 @@ function mergePost(old,incoming,base){
 function mrcIdentity(data){
   const parts=[data.season,data.model,data.color].map(value=>String(value||'').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,''));
   return parts.every(Boolean)?parts.join('/'):null;
+}
+
+async function reserveMrc(bucket,identity,record){
+        const claimKey='classic/mrc-identity/'+encodeURIComponent(identity)+'.json';
+        let claim=await bucket.get(claimKey);
+        if(!claim){
+          const matches=[];
+          let cursor;
+          do{
+            const page=await bucket.list({prefix:'classic/projects/',cursor});
+            for(const object of page.objects){
+              const storedProject=await bucket.get(object.key);
+              if(!storedProject)continue;
+              const row=JSON.parse(await storedProject.text());
+              if(!row.deleted&&mrcIdentity(row.data)===identity)matches.push(row);
+            }
+            cursor=page.truncated?page.cursor:null;
+          }while(cursor);
+          if(matches.length>1)throw requestError('多筆 MRC 待確認',409);
+          await savePost(bucket,claimKey,null,matches[0]||record);
+          claim=await bucket.get(claimKey);
+        }
+        if(!claim)throw requestError('請重試建立 MRC',503);
+        return JSON.parse(await claim.text());
 }

@@ -3,6 +3,8 @@
   const known = {posts:new Map(),projects:new Map()};
   window.classicAuthorProfiles=new Map();
   window.classicPersistedProjects = null;
+  const importedProjects=new Map();
+  window.canEditImportedMrc=id=>!!identity?.id&&importedProjects.get(id)===identity.id;
   let ready = false, busy = false, queued = false, identity = null;
   const local = kind => kind === 'posts' ? posts : readinessProjects;
   const store = kind => localStorage.setItem(kind === 'posts' ? 'mrcDemoPosts' : readyKey, JSON.stringify(local(kind)));
@@ -23,7 +25,7 @@
   }
   async function remote(kind) { return request('?kind='+kind); }
   window.acceptClassicRecord = record => known.posts.set(record.id,JSON.stringify(record.data));
-  window.acceptClassicProjectRecord = record => { known.projects.set(record.id,JSON.stringify(record.data)); if (window.classicPersistedProjects) window.classicPersistedProjects.set(record.id,structuredClone(record.data)); };
+  window.acceptClassicProjectRecord = record => { if(record.originMailId)importedProjects.set(record.id,record.actorId); known.projects.set(record.id,JSON.stringify(record.data)); if (window.classicPersistedProjects) window.classicPersistedProjects.set(record.id,structuredClone(record.data)); };
   window.persistClassicPost = async post => {
     const record = await request('/posts/'+encodeURIComponent(post.id),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(post)});
     delete post.changeReason;
@@ -40,6 +42,7 @@
   };
   const own = post => identity?.role === 'admin' || post.author === identity?.name || String(post.author||'').startsWith(identity?.name+' ·');
   function apply(kind,records) {
+    if(kind==='projects'){importedProjects.clear();for(const record of records)if(record.originMailId)importedProjects.set(record.id,record.actorId)}
     if(kind==='projects')window.classicPersistedProjects=new Map(records.map(record=>[record.id,structuredClone(record.data)]));
     if(kind==='posts')for(const record of records)window.classicAuthorProfiles.set(record.id,record.authorProfile||null);
     const current=local(kind),remoteIds=new Set(records.map(record=>record.id));

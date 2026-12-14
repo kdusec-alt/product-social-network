@@ -52,25 +52,11 @@ const signedOut=await app.fetch(new Request('https://test.example/api/me',{heade
 // Trial prerequisites: exact matching, six mandatory pending checks, permissions and stale saves.
 const project={id:'READY-TRIAL',season:'SU27',model:'SWBT-1790',color:'IW3943-700',items:[]};
 assert.equal((await req('/api/classic-state/projects/READY-TRIAL','owner-id','owner@example.invalid','PUT',project)).status,200);
-const trialPost={id:'MAIL-TRIAL',author:'Demo User',model:project.model,color:project.color,comments:[],trialReadiness:{stage:'內部全套試做',time:'12/1 13:30',items:[{id:'sample',status:'done'}]}};
-r=await req('/api/classic-state/posts/MAIL-TRIAL','owner-id','owner@example.invalid','PUT',trialPost);
-assert.equal(r.status,200);assert.equal(r.data.data.readinessId,project.id);assert.equal(r.data.data.trialReadiness.items.length,6);assert.ok(r.data.data.trialReadiness.items.every(i=>i.status==='pending'));
-const trialUpdate={itemId:'sample',status:'done',note:'Physical sample checked; signed receipt ref TEST-01',revision:0};
-assert.equal((await req('/api/classic-trial/MAIL-TRIAL','demo1-id','demo1@example.com','PATCH',trialUpdate)).status,403);
-assert.equal((await req('/api/classic-trial/MAIL-TRIAL','owner-id','owner@example.invalid','PATCH',{...trialUpdate,note:''})).status,400);
-r=await req('/api/classic-trial/MAIL-TRIAL','owner-id','owner@example.invalid','PATCH',trialUpdate);assert.equal(r.status,200);assert.equal(r.data.data.trialReadiness.revision,1);
-assert.equal((await req('/api/classic-trial/MAIL-TRIAL','owner-id','owner@example.invalid','PATCH',trialUpdate)).status,409);
-r=await req('/api/classic-state/posts/MAIL-TRIAL','owner-id','owner@example.invalid','PUT',trialPost);assert.equal(r.data.data.trialReadiness.items[0].status,'done');assert.equal(r.data.data.trialReadiness.revision,1);
+await req('/api/classic-state/posts/MAIL-TRIAL','owner-id','owner@example.invalid','PUT',{id:'MAIL-TRIAL',author:'Demo User',model:project.model,color:project.color,comments:[]});
 const assignedPost={id:'CLOSE-GUARD',author:'Demo User',model:'SWBT-1790',color:'IW3943-700',status:'progress',assignments:[{id:'FB-1',status:'open'}],comments:[]};
 assert.equal((await req('/api/classic-state/posts/CLOSE-GUARD','owner-id','owner@example.invalid','PUT',assignedPost)).status,200);
 assert.equal((await req('/api/classic-state/posts/CLOSE-GUARD','owner-id','owner@example.invalid','PUT',{...assignedPost,status:'closed'})).status,409,'cannot close while assigned feedback remains open');
 assert.equal((await req('/api/classic-state/posts/CLOSE-GUARD','owner-id','owner@example.invalid','PUT',{...assignedPost,status:'closed',assignments:[{id:'FB-1',status:'done'}]})).status,200,'closure allowed after assigned feedback is complete');
-const mismatch={...trialPost,id:'MAIL-NOMATCH',color:'IW3943-701'};
-r=await req('/api/classic-state/posts/MAIL-NOMATCH','owner-id','owner@example.invalid','PUT',mismatch);assert.equal(r.data.data.readinessId,null);
-assert.equal((await req('/api/classic-trial/MAIL-NOMATCH','owner-id','owner@example.invalid','PATCH',{readinessId:project.id,revision:0})).status,400);
-assert.equal((await req('/api/classic-state/projects/READY-TRIAL-2','owner-id','owner@example.invalid','PUT',{...project,id:'READY-TRIAL-2',season:'FA27'})).status,200);
-r=await req('/api/classic-state/posts/MAIL-AMBIG','owner-id','owner@example.invalid','PUT',{...trialPost,id:'MAIL-AMBIG'});assert.equal(r.data.data.readinessId,null);
-assert.equal((await req('/api/classic-trial/MAIL-AMBIG','owner-id','owner@example.invalid','PATCH',{readinessId:project.id,revision:0})).status,200);
 // Meeting mode shares MRC records, enforces six-check Ready, carries source links and preserves revisions.
 const projectRecord={id:project.id,data:{...project,items:[]}};
 assert.equal((await req('/api/classic-state/projects/'+project.id,'owner-id','owner@example.invalid','PUT',project)).status,200);
@@ -130,22 +116,32 @@ for(const response of await Promise.all([initialize(),initialize(),initialize()]
 }
 console.log('MRC concurrency, recoverable claim, repeat initialization, evidence preservation and ACL passed');
 
-const independentMail={id:'MAIL-INDEPENDENT',author:'Administrator',source:'Outlook MSG',mailHash:'standalone-test',model:'BBB-4321',color:'AB1234-001',comments:[]};
-assert.equal((await req('/api/classic-state/posts/MAIL-INDEPENDENT','owner-id','owner@example.invalid','PUT',independentMail)).status,200);
-assert.equal((await req('/api/classic-trial/MAIL-INDEPENDENT','demo1-id','demo1@example.com','POST')).status,403);
-const createTrial=()=>req('/api/classic-trial/MAIL-INDEPENDENT','owner-id','owner@example.invalid','POST');
-const createdTrials=await Promise.all([createTrial(),createTrial()]);
-for(const result of createdTrials){assert.equal(result.status,200);assert.equal(result.data.data.trialReadiness.items.length,6)}
-const changed=await req('/api/classic-trial/MAIL-INDEPENDENT','owner-id','owner@example.invalid','PATCH',{revision:0,itemId:'sample',status:'done',note:'checked'});
-assert.equal(changed.status,200);
-assert.equal((await createTrial()).data.data.trialReadiness.items[0].note,'checked');
-console.log('Independent trial checklist creation, retry and permissions passed');
-const evidenceUrl='https://test.example/api/classic-attachments?post=MAIL-INDEPENDENT&trialItem=sample&name=shoe.png&mime=image%2Fpng';
-const evidenceHeaders={'oai-authenticated-user-id':'owner-id','oai-authenticated-user-email':'owner@example.invalid','origin':'https://test.example','content-type':'image/png'};
-const evidenceResponse=await app.fetch(new Request(evidenceUrl,{method:'POST',headers:evidenceHeaders,body:new Uint8Array([137,80,78,71])}),env);
-assert.equal(evidenceResponse.status,201);
-const evidence=await evidenceResponse.json();
-const afterEvidence=await createTrial();
-assert.equal(afterEvidence.data.data.trialReadiness.items[0].evidence[0].attachmentId,evidence.id);
-assert.equal(afterEvidence.data.data.trialReadiness.items[0].note,'checked');
-console.log('Independent checklist photo and note persistence passed');
+const mail={id:'MAIL-CANONICAL',author:'Administrator',mailHash:'example',title:'SU27 SWBT-1790 IW3943-700 INTERNAL FSR TRIAL',comments:[]};
+const link=()=>req('/api/classic-trial/'+mail.id,'owner-id','owner@example.invalid','POST');
+assert.equal((await req('/api/classic-state/posts/'+mail.id,'owner-id','owner@example.invalid','PUT',{...mail,trialReadiness:{items:[]}})).data.data.trialReadiness,undefined);
+assert.equal((await link()).data.id,project.id);
+const linked=await link();
+const edit=await req('/api/classic-mrc/'+linked.data.id+'/checks','owner-id','owner@example.invalid','PATCH',{itemId:'flow',status:'issue',note:'from mail',reason:'new inspection',revision:linked.data.data.trialChecksRevision});
+assert.equal(edit.status,200,JSON.stringify(edit.data));
+assert.deepEqual((await link()).data.data.trialChecks,edit.data.data.trialChecks);
+assert.equal((await req('/api/classic-trial/'+mail.id,'owner-id','owner@example.invalid','PATCH',{})).status,409);
+const second={...mail,id:'MAIL-NEW-MRC',title:'SU27 BBB-9999 AB1234-001 INTERNAL FSR TRIAL'};
+await req('/api/classic-state/posts/'+second.id,'owner-id','owner@example.invalid','PUT',second);
+const create=()=>req('/api/classic-trial/'+second.id,'owner-id','owner@example.invalid','POST');
+const results=await Promise.all([create(),create()]);
+assert.equal(results[0].status,200);assert.equal(results[0].data.id,results[1].data.id);
+assert.equal(results[0].data.data.trialChecks.length,6);
+console.log('Canonical trial link, one-click creation, concurrent retry and shared edits passed');
+const pending={...mail,id:'MAIL-UNCERTAIN',title:'SU27 BBB-9831 BBB-9832 AB1234-001 INTERNAL FSR TRIAL'};
+await req('/api/classic-state/posts/'+pending.id,'owner-id','owner@example.invalid','PUT',pending);
+assert.equal((await req('/api/classic-trial/'+pending.id,'owner-id','owner@example.invalid','POST')).status,409);
+assert.equal((await req('/api/classic-trial/'+second.id,'demo1-id','demo1@example.com','POST')).status,403);
+const legacyKey='classic/posts/'+mail.id+'.json';
+const snapshotMail=(await req('/api/classic-state?kind=posts','owner-id','owner@example.invalid')).data.find(x=>x.id===mail.id);
+snapshotMail.data.trialReadiness={revision:7,items:[{id:'sample',status:'issue',note:'legacy',evidence:[{attachmentId:'protected'}]}]};
+if(process.env.TEST_D1_STORAGE)db.prepare('UPDATE storage_objects SET value=? WHERE key=?').run(Buffer.from(JSON.stringify(snapshotMail)),legacyKey);
+else await BUCKET.put(legacyKey,JSON.stringify(snapshotMail));
+await link();
+const replayMail=await req('/api/classic-state/posts/'+mail.id,'owner-id','owner@example.invalid','PUT',{...mail,trialReadiness:{items:[]}});
+assert.deepEqual(replayMail.data.data.trialReadiness,snapshotMail.data.trialReadiness);
+assert.equal(replayMail.data.data.readinessId,project.id);
