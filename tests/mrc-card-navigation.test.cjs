@@ -29,3 +29,5 @@ const html=fs.readFileSync('classic/index.html','utf8');
 assert.match(html,/readyEditMeta/);
 assert.match(html,/data-ready-detail/);
 console.log('MRC card navigation and single metadata entry passed');
+assert.match(html,/class="readyWorkspaceTop"[^\n]*\$\{can&&missing\.length\?manager:''\}/);
+assert.match(html,/if\(p\.excludedUnits\?\.\[unit\]\)\{changeMrcUnitApplicability\(id,unit,false\)/);
